@@ -1249,14 +1249,7 @@
           <tfoot id="presupuesto-vs-real-total"></tfoot>
         </table>
       </div>
-      <div style="overflow-x:auto; position:relative; margin-top:16px;">
-        <svg id="chart-presupuesto-mensual" viewBox="0 0 760 260" role="img" aria-label="Presupuestado vs. facturado real por mes" style="display:block; min-width:460px; width:100%; height:auto;"></svg>
-      </div>
-      <div style="display:flex; gap:16px; font-size:12.5px; color:var(--text-secondary); margin-top:6px;">
-        <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:var(--accent); margin-right:5px;"></span>Presupuestado</span>
-        <span><span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:var(--good); margin-right:5px;"></span>Facturado real</span>
-      </div>
-    </section>
+      </section>
     <section class="panel">
       <div class="panel-head">
         <h2>Proyección anual</h2>
@@ -2447,7 +2440,7 @@
   // tasa vigente — es una estimación, se va afinando a medida que se factura).
   function pendienteDeFacturarMes(anio, mes){
     return (state.presupuesto || [])
-      .filter(function(l){ return l.anio === anio && l.mes === mes && !l.generada; })
+      .filter(function(l){ return l.anio === anio && l.mes === mes && !l.generada && !l.check; })
       .reduce(function(s,l){ return s + montoCLP(l.monto, l.moneda); }, 0);
   }
   // Cuánto queda pendiente de facturar desde el mes indicado hasta diciembre
@@ -2459,7 +2452,7 @@
     var total = 0;
     for (var mes = desdeMes; mes <= 12; mes++){
       var lineasDelMes = (state.presupuesto || []).filter(function(l){ return l.anio === anio && l.mes === mes; });
-      total += lineasDelMes.filter(function(l){ return !l.generada; })
+      total += lineasDelMes.filter(function(l){ return !l.generada && !l.check; })
         .reduce(function(s,l){ return s + montoCLP(l.monto, l.moneda); }, 0);
       var proyectosConLinea = {};
       lineasDelMes.forEach(function(l){ if (l.proyectoId) proyectosConLinea[l.proyectoId] = true; });
@@ -6612,7 +6605,7 @@
     if (resumenEl){
       var lineasMes = (state.presupuesto || []).filter(function(l){ return l.anio === anio && l.mes === mes; });
       var presupuestadoMes = lineasMes.reduce(function(s,l){ return s + montoPresupuestadoDe(l); }, 0);
-      var facturadoMes = lineasMes.filter(function(l){ return l.generada; }).reduce(function(s,l){ return s + montoPresupuestadoDe(l); }, 0);
+      var facturadoMes = lineasMes.filter(function(l){ return l.generada || l.check; }).reduce(function(s,l){ return s + montoPresupuestadoDe(l); }, 0);
       var pendMes = pendienteDeFacturarMes(anio, mes);
       var pendAnio = pendienteDeFacturarHastaDiciembre(anio, mes);
       var pct = presupuestadoMes > 0 ? Math.round(facturadoMes / presupuestadoMes * 100) : (lineasMes.length ? 100 : 0);
@@ -6639,7 +6632,7 @@
       totalCLP += totalLinea;
       var estadoHtml = l.generada
         ? '<span class="badge tipo-33"><span class="dot"></span>Facturada (folio ' + l.folio + ')</span>'
-        : '<span class="badge tipo-nd"><span class="dot"></span>Pendiente de facturar</span>';
+        : (l.check ? '<span class="badge tipo-33"><span class="dot"></span>Facturada ✓</span>' : '<span class="badge tipo-nd"><span class="dot"></span>Pendiente de facturar</span>');
       return '<tr data-id="' + l.id + '">' +
         '<td>' + l.razonSocial + '</td>' +
         '<td>' + (l.glosa || "") + '</td>' +
@@ -6655,7 +6648,8 @@
         '<td style="white-space:nowrap;">' +
           (l.generada
             ? ""
-            : '<button class="btn primary small lp-generar-btn" data-id="' + l.id + '" type="button" title="El programa asigna el folio automáticamente">Generar factura</button> ' +
+            : '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:6px;cursor:pointer;" title="Marca esta línea como facturada"><input type="checkbox" class="lp-check" data-id="' + l.id + '"' + (l.check ? ' checked' : '') + '> Facturado</label> ' +
+              '<button class="btn primary small lp-generar-btn" data-id="' + l.id + '" type="button" title="El programa asigna el folio automáticamente">Generar factura</button> ' +
               '<button class="btn ghost small lp-facturado-btn" data-id="' + l.id + '" type="button" title="Ya la cargaste tú mismo en el SII con su folio real">Ya facturado (folio SII)</button> ' +
               '<button class="btn ghost small lp-postergar-btn" data-id="' + l.id + '" type="button" title="Este mes no se factura — pasarla al mes siguiente">Postergar</button> ' +
               '<button class="btn ghost small lp-del-btn" data-id="' + l.id + '" type="button" title="Eliminar">✕</button>'
@@ -6672,6 +6666,7 @@
         updateLineaPresupuesto(inp.getAttribute("data-id"), inp.value);
       });
     });
+    body.querySelectorAll(".lp-check").forEach(function(cb){ cb.addEventListener("change", function(){ var ln = (state.presupuesto || []).find(function(x){ return x.id === cb.getAttribute("data-id"); }); if (!ln) return; ln.check = cb.checked; savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido(); }); });
     body.querySelectorAll(".lp-generar-btn").forEach(function(btn){
       btn.addEventListener("click", function(){ generarFacturaDesdePresupuesto(btn.getAttribute("data-id")); });
     });
@@ -6874,10 +6869,7 @@
     var detalle = Object.keys(porMoneda).map(function(m){
       return m + " " + (m === "CLP" ? fmtCLP(porMoneda[m]) : porMoneda[m].toLocaleString("es-CL")) + "/mes";
     }).join(" + ");
-    el.innerHTML =
-      '<div><strong>' + fmtCLP(mensualCLP) + '</strong> / mes con la tasa de cambio actual (' + vigentes.length + ' proyecto' + (vigentes.length === 1 ? "" : "s") + ' vigente' + (vigentes.length === 1 ? "" : "s") + ').</div>' +
-      '<div style="margin-top:4px;"><strong>' + fmtCLP(anualCLP) + '</strong> proyectado en los próximos 12 meses, si nada cambia.</div>' +
-      '<div style="margin-top:4px; font-size:12.5px; color:var(--text-secondary);">Desglose: ' + detalle + '.</div>';
+    el.innerHTML = '<div><strong>' + fmtCLP(anualCLP) + '</strong> proyectado en los próximos 12 meses, si nada cambia (' + vigentes.length + ' proyecto' + (vigentes.length === 1 ? "" : "s") + ' vigente' + (vigentes.length === 1 ? "" : "s") + ').</div>';
   }
 
   // Marca "Anulada (NC)" las facturas cuyas NC cubren el total; las parciales
