@@ -1233,6 +1233,7 @@
       </details>
       <div id="vg-filtros" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin:0 0 12px;">
         <div class="field" style="flex:2; min-width:200px;"><label for="vg-f-q">Buscar cliente, RUT o glosa (varios, separados por coma)</label><input type="text" id="vg-f-q" placeholder="Ej: Altai, Chicken, auditoría"></div>
+        <div class="field"><label for="vg-f-ver">Ver totales en</label><select id="vg-f-ver"><option value="UF">UF</option><option value="CLP">Pesos (CLP)</option></select></div>
         <div class="field"><label for="vg-f-origen">Origen</label><select id="vg-f-origen"><option value="">Todos</option><option value="pres">Backlog</option><option value="pipeline">Pipeline</option><option value="rechazada">Rechazadas</option></select></div>
         <div class="field"><label for="vg-f-tipo">Tipo</label><select id="vg-f-tipo"><option value="">Todos</option><option value="f">Con factura</option><option value="s">Sin factura</option></select></div>
         <div class="field"><label for="vg-f-estado">Estado</label><select id="vg-f-estado"><option value="">Todos</option><option value="fact">Con meses facturados</option><option value="pend">Con meses pendientes</option></select></div>
@@ -6272,6 +6273,8 @@
     }
     savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
   }
+  function vgUnidad(){ var s = document.getElementById("vg-f-ver"); return (s && s.value === "CLP") ? "CLP" : "UF"; }
+  function vgFmt(clp){ if (vgUnidad() === "CLP") return fmtCLP(clp); var uf = tasaDeMoneda("UF"); return uf ? (fmtMoneda(clp / uf, "UF") + " UF") : fmtCLP(clp); }
   function renderVistaGeneral(){
     var body = document.getElementById("vista-general-body");
     if (!body) return;
@@ -6333,7 +6336,7 @@
     if (!_g("vg-f-wired") && _g("vg-f-q")){
       var _wv = document.createElement("span"); _wv.id = "vg-f-wired"; _wv.style.display = "none"; _g("vg-filtros").appendChild(_wv);
       _g("vg-f-q").addEventListener("input", function(){ renderVistaGeneral(); });
-      ["vg-f-estado","vg-f-tipo","vg-f-origen","vg-f-mes"].forEach(function(i){ _g(i).addEventListener("change", function(){ renderVistaGeneral(); }); });
+      ["vg-f-estado","vg-f-tipo","vg-f-origen","vg-f-mes","vg-f-ver"].forEach(function(i){ _g(i).addEventListener("change", function(){ renderVistaGeneral(); }); });
       _g("vg-f-limpiar").addEventListener("click", function(){ _g("vg-f-q").value = ""; ["vg-f-estado","vg-f-tipo","vg-f-origen","vg-f-mes"].forEach(function(i){ _g(i).value = ""; }); renderVistaGeneral(); });
     }
     var vTerm = ((_g("vg-f-q") || {}).value || "").toLowerCase().split(",").map(function(x){ return x.trim(); }).filter(Boolean);
@@ -6384,7 +6387,7 @@
         '<td class="num tabular">' + (r.feeTotal ? fmtMoneda(r.feeTotal, r.moneda) + " " + r.moneda : '<span style="color:var(--muted);">—</span>') + '</td>' +
         '<td class="num tabular">' + (r.saldo === null ? '<span style="color:var(--muted);">—</span>' : (fmtMoneda(r.saldo, r.moneda) + " " + r.moneda)) + '</td>' +
         celdasMeses +
-        '<td class="num tabular"><strong>' + fmtMoneda(r.totalFila, r.moneda) + (r.editable ? " " + r.moneda : "") + '</strong>' + (r.editable && r.moneda && r.moneda !== "CLP" ? '<br><span style="color:var(--muted); font-size:11px;">≈ ' + fmtCLP(montoCLP(r.totalFila, r.moneda)) + '</span>' : '') + '</td>' +
+        '<td class="num tabular"><strong>' + fmtMoneda(r.totalFila, r.moneda) + (r.editable ? " " + r.moneda : "") + '</strong>' + (r.editable && r.moneda && r.moneda !== vgUnidad() ? '<br><span style="color:var(--muted); font-size:11px;">≈ ' + vgFmt(montoCLP(r.totalFila, r.moneda)) + '</span>' : '') + '</td>' +
         '</tr>';
     }).join("");
 
@@ -6405,8 +6408,10 @@
     body.querySelectorAll(".vg-moneda-select").forEach(function(sel){ sel.addEventListener("change", function(){
       var idm = sel.getAttribute("data-id"), nm = sel.value;
       var lstm = (idm.indexOf("mn:") === 0) ? lineasDeFilaVG(idm, anio) : (state.presupuesto || []).filter(function(l){ return l.proyectoId === idm; });
-      if (idm.indexOf("mn:") !== 0){ var prm = (state.proyectos || []).find(function(x){ return x.id === idm; }); if (prm){ prm.moneda = nm; saveProyectosStore(); } }
-      lstm.forEach(function(l){ l.moneda = nm; });
+      var _tasaN = (nm === "CLP") ? 1 : tasaDeMoneda(nm);
+      var _conv = function(v, mOld){ var n = Number(v) || 0; if (!_tasaN || !n || mOld === nm) return v; var x = montoCLP(n, mOld) / _tasaN; return nm === "CLP" ? Math.round(x) : Math.round(x * 100) / 100; };
+      if (idm.indexOf("mn:") !== 0){ var prm = (state.proyectos || []).find(function(x){ return x.id === idm; }); if (prm){ prm.montoMensual = _conv(prm.montoMensual, prm.moneda || "CLP"); prm.moneda = nm; saveProyectosStore(); } }
+      lstm.forEach(function(l){ l.monto = _conv(l.monto, l.moneda || "CLP"); l.moneda = nm; });
       savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
     }); });
     body.querySelectorAll(".vg-check").forEach(function(cb){ cb.addEventListener("change", function(){
@@ -6429,8 +6434,8 @@
       var totalesMeses = new Array(MESES_COL).fill(0), tFact = new Array(MESES_COL).fill(0), tPend = new Array(MESES_COL).fill(0), tSin = new Array(MESES_COL).fill(0);
       filasTot.forEach(function(r){ r.meses.forEach(function(l, i){ if (!l) return; var v = montoCLP(l.monto, r.moneda); totalesMeses[i] += v; if (r.sinFactura || l.sinFactura) tSin[i] += v; else if (l.generada || l.check) tFact[i] += v; else tPend[i] += v; }); });
       var _sum = function(a){ return a.reduce(function(s,v){ return s + v; }, 0); };
-      var _fila = function(txt, arr, strong){ var fw = strong ? "700" : "600"; return '<tr><td colspan="7" style="font-weight:' + fw + ';">' + txt + '</td>' + arr.map(function(v){ return '<td class="num tabular" style="font-weight:' + fw + ';">' + fmtCLP(v) + '</td>'; }).join("") + '<td class="num tabular" style="font-weight:700;">' + fmtCLP(_sum(arr)) + '</td></tr>'; };
-      totEl.innerHTML = _fila("Ingresos facturados (CLP)", tFact) + _fila("Por facturar (CLP)", tPend) + _fila("Ingresos generados sin factura (CLP)", tSin) + _fila("Total mensual (CLP)", totalesMeses, true);
+      var _fila = function(txt, arr, strong){ var fw = strong ? "700" : "600"; return '<tr><td colspan="7" style="font-weight:' + fw + ';">' + txt + '</td>' + arr.map(function(v){ return '<td class="num tabular" style="font-weight:' + fw + ';">' + vgFmt(v) + '</td>'; }).join("") + '<td class="num tabular" style="font-weight:700;">' + vgFmt(_sum(arr)) + '</td></tr>'; };
+      totEl.innerHTML = _fila("Ingresos facturados (" + vgUnidad() + ")", tFact) + _fila("Por facturar (" + vgUnidad() + ")", tPend) + _fila("Ingresos generados sin factura (" + vgUnidad() + ")", tSin) + _fila("Total mensual (" + vgUnidad() + ")", totalesMeses, true);
     }
   }
 
