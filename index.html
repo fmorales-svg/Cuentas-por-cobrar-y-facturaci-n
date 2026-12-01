@@ -1285,6 +1285,10 @@
               <input type="number" id="lp-monto" min="0" step="1" placeholder="0">
             </div>
           <div class="field" style="flex:1; min-width:130px;">
+            <label for="lp-mes">Mes de la línea</label>
+            <select id="lp-mes"><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select>
+          </div>
+          <div class="field" style="flex:1; min-width:130px;">
             <label for="lp-tipo">Tipo de ingreso</label>
             <select id="lp-tipo"><option value="f">Con factura</option><option value="s">Sin factura</option></select>
           </div>
@@ -6646,6 +6650,11 @@
       return true;
     }).sort(function(a,b){ return a.razonSocial.localeCompare(b.razonSocial) || (a.mes - b.mes); });
     if (!_el("pp-f-wired") && _el("pp-f-q")){ var _w = document.createElement("span"); _w.id = "pp-f-wired"; _w.style.display = "none"; _el("pp-filtros").appendChild(_w); ["pp-f-q"].forEach(function(i){ _el(i).addEventListener("input", function(){ renderPresupuesto(); }); }); ["pp-f-estado","pp-f-tipo","pp-f-mes"].forEach(function(i){ _el(i).addEventListener("change", function(){ renderPresupuesto(); }); }); _el("pp-f-limpiar").addEventListener("click", function(){ _el("pp-f-q").value = ""; _el("pp-f-estado").value = ""; _el("pp-f-tipo").value = ""; _el("pp-f-mes").value = ""; renderPresupuesto(); }); }
+    var lpMes = _el("lp-mes");
+    if (lpMes){
+      if (!lpMes.getAttribute("data-w")){ lpMes.setAttribute("data-w", "1"); lpMes.addEventListener("change", function(){ lpMes.setAttribute("data-touched", "1"); }); }
+      if (!lpMes.getAttribute("data-touched") && document.activeElement !== lpMes){ lpMes.value = String(fMesSel || state.presupuestoMes); }
+    }
     var selCli = _el("lp-cliente");
     if (selCli){
       if (document.activeElement !== selCli){
@@ -6672,7 +6681,7 @@
       }
     }
     if (!list.length){
-      body.innerHTML = '<tr><td colspan="10" style="color:var(--muted); padding:18px 10px;">Sin líneas con estos filtros — usa "Agregar proyectos vigentes" o crea una línea manual.</td></tr>';
+      body.innerHTML = '<tr><td colspan="10" style="color:var(--muted); padding:18px 10px;">' + ((state.presupuesto || []).some(function(x){ return x.anio === anio; }) ? 'Sin líneas con estos filtros.' : 'Aún no hay líneas en ' + anio + '. Agrega la primera con "+ Agregar línea manual".') + '</td></tr>';
       totals.innerHTML = "";
       return;
     }
@@ -7915,15 +7924,17 @@
         moneda: document.getElementById("lp-moneda").value,
         monto: document.getElementById("lp-monto").value,
         anio: state.presupuestoAnio,
-        mes: state.presupuestoMes
+        mes: Number((document.getElementById("lp-mes") || {}).value) || state.presupuestoMes
       });
       if (ok){
+        var _lm = document.getElementById("lp-mes"); if (_lm) _lm.removeAttribute("data-touched");
         if ((document.getElementById("lp-tipo") || {}).value === "s"){
           var ultLinea = state.presupuesto[state.presupuesto.length - 1];
           if (ultLinea){ ultLinea.sinFactura = true; savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido(); }
         }
         e.target.reset();
         if (selC) selC.dispatchEvent(new Event("change"));
+        renderPresupuesto();
       }
   });
 
