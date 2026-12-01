@@ -1242,6 +1242,10 @@
         <div class="field"><label for="vg-f-tipo">Tipo</label><select id="vg-f-tipo"><option value="">Todos</option><option value="f">Con factura</option><option value="s">Sin factura</option></select></div>
         <div class="field"><label for="vg-f-estado">Estado</label><select id="vg-f-estado"><option value="">Todos</option><option value="fact">Con meses facturados</option><option value="pend">Con meses pendientes</option></select></div>
         <div class="field"><label for="vg-f-mes">Mes con monto</label><select id="vg-f-mes"><option value="">Todo el año</option><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select></div>
+        <div class="field"><label for="vg-x-cliente">Excel: cliente</label><select id="vg-x-cliente"><option value="">Todos los clientes</option></select></div>
+        <div class="field"><label for="vg-x-desde">Excel: desde</label><select id="vg-x-desde"><option value="1" selected>Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select></div>
+        <div class="field"><label for="vg-x-hasta">Excel: hasta</label><select id="vg-x-hasta"><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12" selected>Diciembre</option></select></div>
+        <button class="btn small" type="button" id="vg-x-excel" style="margin-bottom:6px;">⬇ Descargar Excel</button>
         <button class="btn ghost small" type="button" id="vg-f-limpiar" style="margin-bottom:6px;">Limpiar</button>
       </div>
       <div class="table-scroll">
@@ -1446,6 +1450,7 @@
         <h2>Pipeline comercial</h2>
         <span class="hint">Backlog = ya son clientes (abajo) · Pipeline = en conversación · Rechazada = no se ganó, queda el historial</span>
       </div>
+      <details id="pipeline-detalle"><summary style="cursor:pointer; font-weight:600; margin:6px 0 12px;">Mostrar / ocultar pipeline comercial</summary>
       <form class="settings-form" id="new-propuesta-form" style="max-width:760px; gap:12px;">
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
           <div class="field" style="flex:2; min-width:180px;">
@@ -1516,6 +1521,7 @@
         </div>
         <div class="import-log" id="import-propuestas-log" hidden></div>
       </details>
+    </details>
     </section>
     <section class="panel">
       <div class="panel-head"><h2>Importar clientes desde Excel</h2></div>
@@ -6277,6 +6283,34 @@
     }
     savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
   }
+  var _vgUlt = null;
+  function vgDescargarExcel(){
+    if (!_vgUlt || typeof XLSX === "undefined"){ showToast("No hay datos para descargar"); return; }
+    var d = Number((document.getElementById("vg-x-desde") || {}).value) || 1, h = Number((document.getElementById("vg-x-hasta") || {}).value) || 12;
+    if (h < d){ var tmp = d; d = h; h = tmp; }
+    var cli = (document.getElementById("vg-x-cliente") || {}).value || "";
+    var NM = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+    var head = ["Facturación", "Cliente", "RUT", "Estado", "Tipo", "Glosa", "Moneda"];
+    for (var m = d; m <= h; m++) head.push(NM[m - 1]);
+    head.push("Total (moneda)", "Total CLP", "Facturado CLP", "Por facturar CLP", "Sin factura CLP");
+    var rows = [head];
+    _vgUlt.list.filter(function(r){ return !cli || r.cliente === cli; }).forEach(function(r){
+      var fila = [_vgUlt.fact ? _vgUlt.fact(r) : "DMZ", r.cliente, r.rut, r.estado, r.sinFactura ? "Sin factura" : "Con factura", r.servicio || "", r.moneda];
+      var tm = 0, tc = 0, fc = 0, pc = 0, sc = 0;
+      for (var mm = d; mm <= h; mm++){
+        var l = r.meses[mm - 1], v = 0;
+        if (l && typeof l === "object"){ v = Number(l.monto) || 0; var c = montoCLP(l.monto, r.moneda); tc += c; if (r.sinFactura || l.sinFactura) sc += c; else if (l.generada || l.check) fc += c; else pc += c; }
+        else if (l){ v = Number(l) || 0; tc += montoCLP(v, r.moneda); }
+        tm += v; fila.push(v || "");
+      }
+      fila.push(tm, Math.round(tc), Math.round(fc), Math.round(pc), Math.round(sc));
+      rows.push(fila);
+    });
+    if (rows.length === 1){ showToast("No hay filas para ese cliente o filtro"); return; }
+    var ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Planilla");
+    XLSX.writeFile(wb, "cobranza_" + _vgUlt.anio + "_" + NM[d - 1] + "-" + NM[h - 1] + (cli ? "_" + cli.replace(/[^a-zA-Z0-9]+/g, "_").slice(0, 30) : "") + ".xlsx");
+  }
   function vgUnidad(){ var s = document.getElementById("vg-f-ver"); return (s && s.value === "CLP") ? "CLP" : "UF"; }
   function vgFmt(clp){ if (vgUnidad() === "CLP") return fmtCLP(clp); var uf = tasaDeMoneda("UF"); return uf ? ((clp / uf).toLocaleString("es-CL", { maximumFractionDigits: 2 }) + " UF") : fmtCLP(clp); }
   function renderVistaGeneral(){
@@ -6340,6 +6374,7 @@
     if (!_g("vg-f-wired") && _g("vg-f-q")){
       var _wv = document.createElement("span"); _wv.id = "vg-f-wired"; _wv.style.display = "none"; _g("vg-filtros").appendChild(_wv);
       _g("vg-f-q").addEventListener("input", function(){ renderVistaGeneral(); });
+      _g("vg-x-excel").addEventListener("click", function(){ vgDescargarExcel(); });
       ["vg-f-estado","vg-f-tipo","vg-f-origen","vg-f-mes","vg-f-ver"].forEach(function(i){ _g(i).addEventListener("change", function(){ renderVistaGeneral(); }); });
       _g("vg-f-limpiar").addEventListener("click", function(){ _g("vg-f-q").value = ""; ["vg-f-estado","vg-f-tipo","vg-f-origen","vg-f-mes"].forEach(function(i){ _g(i).value = ""; }); renderVistaGeneral(); });
     }
@@ -6359,6 +6394,9 @@
       return true;
     });
 
+    _vgUlt = { list: list, anio: anio, fact: null };
+    var selXc = document.getElementById("vg-x-cliente");
+    if (selXc && document.activeElement !== selXc){ var cv = selXc.value, nombres = []; listAll.forEach(function(r){ if (nombres.indexOf(r.cliente) < 0) nombres.push(r.cliente); }); nombres.sort(); selXc.innerHTML = '<option value="">Todos los clientes</option>' + nombres.map(function(n){ return '<option value="' + String(n).replace(/"/g, "&quot;") + '">' + String(n).replace(/</g, "&lt;") + '</option>'; }).join(""); selXc.value = nombres.indexOf(cv) >= 0 ? cv : ""; }
     if (!list.length){
       body.innerHTML = '<tr><td colspan="19" style="color:var(--muted); padding:18px 10px;">' + (listAll.length ? 'Sin filas con estos filtros.' : 'Aún no hay filas en ' + anio + ' — agrega la primera con "+ Agregar fila" arriba.') + '</td></tr>';
       var totEl = document.getElementById("vista-general-totals");
@@ -6376,6 +6414,7 @@
       if (String(r.id).indexOf("mn:") === 0){ var lsF = lineasDeFilaVG(r.id, anio).find(function(l){ return l.facturador; }); return (lsF && lsF.facturador) || "DMZ"; }
       var pF = (state.proyectos || []).find(function(x){ return x.id === r.id; }); return (pF && pF.facturador) || "DMZ";
     };
+    _vgUlt.fact = vgFact;
     var _rowFn = function(r, idx){
       var celdasMeses = r.meses.map(function(l, i){
         if (!r.editable){
