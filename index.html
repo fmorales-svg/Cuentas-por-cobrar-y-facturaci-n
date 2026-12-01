@@ -2480,9 +2480,16 @@
   // valores que ya había — nunca los borra ni los deja en 0 silenciosamente.
   async function fetchTasasCambio(){
     try {
-      var resp = await fetch("https://mindicador.cl/api");
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
-      var data = await resp.json();
+      var data = null;
+      try {
+        var r1 = await fetch("https://api.boostr.cl/economy/indicators.json");
+        if (r1.ok) { var b = (await r1.json()).data; if (b && b.uf && b.dolar && b.euro) data = { uf: { valor: b.uf.value, fecha: b.uf.date }, dolar: { valor: b.dolar.value }, euro: { valor: b.euro.value } }; }
+      } catch(e1){}
+      if (!data) {
+        var resp = await fetch("https://mindicador.cl/api");
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        data = await resp.json();
+      }
       state.tasasCambio = {
         fecha: (data.uf && data.uf.fecha) ? data.uf.fecha.slice(0,10) : new Date().toISOString().slice(0,10),
         uf: data.uf ? Math.round(data.uf.valor * 100) / 100 : tasaDeMoneda("UF"),
@@ -7891,6 +7898,8 @@
   document.getElementById("tasas-actualizar-btn").addEventListener("click", function(){
     fetchTasasCambio();
   });
+  // Al abrir la página: si el tipo de cambio guardado no es de hoy, lo actualiza solo desde el Banco Central.
+  setTimeout(function(){ try { var hoy = new Date().toISOString().slice(0,10); if (!state.tasasCambio || state.tasasCambio.fecha !== hoy) fetchTasasCambio(); } catch(e){} }, 4000);
   document.getElementById("tasas-guardar-btn").addEventListener("click", function(){
     guardarTasasManual({
       fecha: new Date().toISOString().slice(0,10),
