@@ -6379,12 +6379,12 @@
         '<td class="tabular">' + (idx + 1) + '</td>' +
         '<td>' + r.cliente + '</td>' +
         '<td>' + r.rut + '</td>' +
-        '<td>' + r.estado + (r.editable ? '<br><select class="vg-tipo-select" data-id="' + r.id + '"><option value="f"' + (r.sinFactura ? '' : ' selected') + '>Con factura</option><option value="s"' + (r.sinFactura ? ' selected' : '') + '>Sin factura</option></select>' : '') + '</td>' +
+        '<td>' + r.estado + (r.editable ? '<br><select class="vg-tipo-select" data-id="' + r.id + '"><option value="f"' + (r.sinFactura ? '' : ' selected') + '>Con factura</option><option value="s"' + (r.sinFactura ? ' selected' : '') + '>Sin factura</option></select>' + '<br><select class="vg-moneda-select" data-id="' + r.id + '" title="Moneda en que se ingresa y factura el monto">' + ["CLP","UF","USD","EUR"].map(function(mn){ return '<option value="' + mn + '"' + (r.moneda === mn ? ' selected' : '') + '>' + mn + '</option>'; }).join("") + '</select>' : '') + '</td>' +
         '<td style="max-width:200px; white-space:normal;">' + (r.editable ? '<input type="text" class="vg-glosa-input" data-id="' + r.id + '" value="' + String(r.servicio || "").replace(/"/g, "&quot;") + '" placeholder="Glosa de la factura" style="min-width:150px;">' : r.servicio) + '</td>' +
         '<td class="num tabular">' + (r.feeTotal ? fmtMoneda(r.feeTotal, r.moneda) + " " + r.moneda : '<span style="color:var(--muted);">—</span>') + '</td>' +
         '<td class="num tabular">' + (r.saldo === null ? '<span style="color:var(--muted);">—</span>' : (fmtMoneda(r.saldo, r.moneda) + " " + r.moneda)) + '</td>' +
         celdasMeses +
-        '<td class="num tabular"><strong>' + fmtMoneda(r.totalFila, r.moneda) + (r.editable ? " " + r.moneda : "") + '</strong></td>' +
+        '<td class="num tabular"><strong>' + fmtMoneda(r.totalFila, r.moneda) + (r.editable ? " " + r.moneda : "") + '</strong>' + (r.editable && r.moneda && r.moneda !== "CLP" ? '<br><span style="color:var(--muted); font-size:11px;">≈ ' + fmtCLP(montoCLP(r.totalFila, r.moneda)) + '</span>' : '') + '</td>' +
         '</tr>';
     }).join("");
 
@@ -6400,6 +6400,13 @@
       var lst = (idt.indexOf("mn:") === 0) ? lineasDeFilaVG(idt, anio) : (state.presupuesto || []).filter(function(l){ return l.proyectoId === idt; });
       if (idt.indexOf("mn:") !== 0){ var prt = (state.proyectos || []).find(function(x){ return x.id === idt; }); if (prt){ prt.sinFactura = sinF; saveProyectosStore(); } }
       lst.forEach(function(l){ l.sinFactura = sinF; if (sinF) l.check = false; });
+      savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
+    }); });
+    body.querySelectorAll(".vg-moneda-select").forEach(function(sel){ sel.addEventListener("change", function(){
+      var idm = sel.getAttribute("data-id"), nm = sel.value;
+      var lstm = (idm.indexOf("mn:") === 0) ? lineasDeFilaVG(idm, anio) : (state.presupuesto || []).filter(function(l){ return l.proyectoId === idm; });
+      if (idm.indexOf("mn:") !== 0){ var prm = (state.proyectos || []).find(function(x){ return x.id === idm; }); if (prm){ prm.moneda = nm; saveProyectosStore(); } }
+      lstm.forEach(function(l){ l.moneda = nm; });
       savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
     }); });
     body.querySelectorAll(".vg-check").forEach(function(cb){ cb.addEventListener("change", function(){
