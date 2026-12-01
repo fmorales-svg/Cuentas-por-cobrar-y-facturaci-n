@@ -1217,9 +1217,13 @@
               <label for="lp-monto">Monto</label>
               <input type="number" id="lp-monto" min="0" step="1" placeholder="0">
             </div>
+          <div class="field" style="flex:3; min-width:300px;">
+            <label>Meses a facturar (marca varios)</label>
+            <div id="lp-meses" style="display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center;"><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="1">Ene</label><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="2">Feb</label><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="3">Mar</label><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="4">Abr</label><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="5">May</label><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="6">Jun</label><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="7">Jul</label><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="8">Ago</label><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="9">Sep</label><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="10">Oct</label><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="11">Nov</label><label style="display:inline-flex; gap:4px; align-items:center; font-weight:400;"><input type="checkbox" class="lp-mes-chk" value="12">Dic</label><button type="button" class="btn ghost small" id="lp-meses-todos">Todos</button><button type="button" class="btn ghost small" id="lp-meses-ninguno">Ninguno</button></div>
+          </div>
           <div class="field" style="flex:1; min-width:130px;">
-            <label for="lp-mes">Mes de la línea</label>
-            <select id="lp-mes"><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select>
+            <label for="lp-fact">Quién factura</label>
+            <select id="lp-fact"><option value="DMZ">Facturación DMZ</option><option value="Freddy">Facturación Freddy</option></select>
           </div>
           <div class="field" style="flex:1; min-width:130px;">
             <label for="lp-tipo">Tipo de ingreso</label>
@@ -8022,6 +8026,11 @@
     autoPublicarCambioCompartido();
     showToast("Clientes recurrentes agregados al presupuesto del mes.");
   });
+  (function(){ var bt = document.getElementById("lp-meses-todos"), bn = document.getElementById("lp-meses-ninguno");
+    var setAll = function(v){ document.querySelectorAll(".lp-mes-chk").forEach(function(x){ x.checked = v; }); };
+    if (bt) bt.addEventListener("click", function(){ setAll(true); });
+    if (bn) bn.addEventListener("click", function(){ setAll(false); });
+  })();
   document.getElementById("new-linea-presupuesto-form").addEventListener("submit", function(e){
     e.preventDefault();
     var selC = document.getElementById("lp-cliente"); var selVal = selC ? selC.value : "";
@@ -8035,22 +8044,18 @@
         if (state.clientesMaestro.length <= antesN) return;
         clienteIdSel = state.clientesMaestro[state.clientesMaestro.length - 1].id;
       } else if (selVal){ clienteIdSel = selVal; }
-      var ok = addLineaPresupuestoManual({
-        clienteId: clienteIdSel,
-        razonSocial: razonV,
-        rut: rutV,
-        glosa: document.getElementById("lp-glosa").value,
-        moneda: document.getElementById("lp-moneda").value,
-        monto: document.getElementById("lp-monto").value,
-        anio: state.presupuestoAnio,
-        mes: Number((document.getElementById("lp-mes") || {}).value) || state.presupuestoMes
+      var mesesSel = Array.prototype.slice.call(document.querySelectorAll(".lp-mes-chk:checked")).map(function(x){ return Number(x.value); });
+      if (!mesesSel.length){ showToast("Marca al menos un mes para facturar"); return; }
+      var _nAntes = (state.presupuesto || []).length, ok = false;
+      mesesSel.forEach(function(mesX){
+        var r1 = addLineaPresupuestoManual({ clienteId: clienteIdSel, razonSocial: razonV, rut: rutV, glosa: document.getElementById("lp-glosa").value, moneda: document.getElementById("lp-moneda").value, monto: document.getElementById("lp-monto").value, anio: state.presupuestoAnio, mes: mesX });
+        ok = ok || r1;
       });
       if (ok){
-        var _lm = document.getElementById("lp-mes"); if (_lm) _lm.removeAttribute("data-touched");
-        if ((document.getElementById("lp-tipo") || {}).value === "s"){
-          var ultLinea = state.presupuesto[state.presupuesto.length - 1];
-          if (ultLinea){ ultLinea.sinFactura = true; savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido(); }
-        }
+        var _sinF = (document.getElementById("lp-tipo") || {}).value === "s", _factr = (document.getElementById("lp-fact") || {}).value || "DMZ";
+        (state.presupuesto || []).slice(_nAntes).forEach(function(l){ if (_sinF) l.sinFactura = true; l.facturador = _factr; });
+        savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
+        showToast("Se agregaron " + (state.presupuesto.length - _nAntes) + " mes(es) para facturar");
         e.target.reset();
         if (selC) selC.dispatchEvent(new Event("change"));
         renderPresupuesto();
