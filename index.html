@@ -1491,11 +1491,16 @@
         <button class="chip" data-pp-filtro="pipeline" aria-pressed="false" type="button">Pipeline</button>
         <button class="chip" data-pp-filtro="rechazada" aria-pressed="false" type="button">Rechazada</button>
       </div>
+      <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:0 0 10px;">
+        <label for="pp-subtotal" style="font-size:13px;">Ver subtotal de:</label>
+        <select id="pp-subtotal"><option value="todo">Todo (backlog + pipeline + rechazadas)</option><option value="backlog-con">Backlog con factura</option><option value="backlog-sin">Backlog sin factura</option><option value="pipeline-con">Pipeline con factura</option><option value="pipeline-sin">Pipeline sin factura</option><option value="rechazada">Rechazadas</option></select>
+        <strong id="pp-subtotal-monto" class="tabular"></strong>
+      </div>
       <div class="aging-grid pipeline-resumen-grid" id="pipeline-resumen-montos"></div>
       <div class="table-scroll" style="margin-top:14px;">
         <table id="table-propuestas">
           <thead>
-            <tr><th>Fecha</th><th>Cliente / prospecto</th><th>RUT</th><th>Moneda</th><th class="num">Monto mensual</th><th>Estado</th><th>Notas</th><th></th></tr>
+            <tr><th>Fecha</th><th>Cliente / prospecto</th><th>RUT</th><th>Moneda</th><th class="num">Monto mensual</th><th>Estado</th><th>Facturación</th><th>Notas</th><th></th></tr>
           </thead>
           <tbody id="propuestas-body"></tbody>
         </table>
@@ -6359,14 +6364,14 @@
       if (!c) return null;
       var inactivo = !c.activo || !pr.activo;
       var vencido = pr.fechaTermino && pr.fechaTermino < new Date().toISOString().slice(0,10);
-      return { tipo: "backlog", id: pr.id, fecha: "", razonSocial: c.razonSocial + (pr.glosa ? " — " + pr.glosa : ""),
+      return { tipo: "backlog", sinFactura: !!pr.sinFactura, id: pr.id, fecha: "", razonSocial: c.razonSocial + (pr.glosa ? " — " + pr.glosa : ""),
         rut: c.rut, moneda: pr.moneda, montoMensual: pr.montoMensual,
         notas: [inactivo ? "(inactivo)" : "", vencido ? "(contrato vencido)" : ""].filter(Boolean).join(" ") };
     }).filter(Boolean);
     var pipelineRows = (state.propuestas || []).filter(function(p){ return p.estado !== "ganada"; }).map(function(p){
       var notas = p.notas || "";
       if (p.estado === "perdida" && p.motivoRechazo) notas = (notas ? notas + " — " : "") + "Motivo: " + p.motivoRechazo;
-      return { tipo: p.estado === "perdida" ? "rechazada" : "pipeline", id: p.id, fecha: p.fecha,
+      return { tipo: p.estado === "perdida" ? "rechazada" : "pipeline", sinFactura: !!p.sinFactura, id: p.id, fecha: p.fecha,
         razonSocial: p.razonSocial + (p.glosa ? " — " + p.glosa : ""), rut: p.rut, moneda: p.moneda,
         montoMensual: p.montoMensual, notas: notas };
     });
@@ -6403,6 +6408,14 @@
         });
       });
     }
+    var subSel = document.getElementById("pp-subtotal");
+    if (subSel){
+      var sv = subSel.value || "todo";
+      var subL = listCompleta.filter(function(r){ if (sv === "todo") return true; if (sv === "rechazada") return r.tipo === "rechazada"; var ps = sv.split("-"); return r.tipo === ps[0] && (ps[1] === "sin" ? !!r.sinFactura : !r.sinFactura); });
+      var subT = subL.reduce(function(s,r){ return s + montoCLP(r.montoMensual, r.moneda); }, 0);
+      document.getElementById("pp-subtotal-monto").textContent = fmtCLP(subT) + " · " + subL.length + (subL.length === 1 ? " ítem" : " ítems");
+      if (!subSel.getAttribute("data-w")){ subSel.setAttribute("data-w", "1"); subSel.addEventListener("change", function(){ renderPropuestas(); }); }
+    }
     document.querySelectorAll("[data-pp-filtro]").forEach(function(chip){
       chip.setAttribute("aria-pressed", chip.getAttribute("data-pp-filtro") === state.pipelineFiltro ? "true" : "false");
     });
@@ -6413,7 +6426,7 @@
       var msg = state.pipelineFiltro === "todos"
         ? "Todavía no hay nada en el pipeline — agrega una propuesta o un cliente."
         : "No hay nada en " + ETIQUETAS[state.pipelineFiltro] + " por ahora.";
-      body.innerHTML = '<tr><td colspan="8" style="color:var(--muted); padding:18px 10px;">' + msg + '</td></tr>';
+      body.innerHTML = '<tr><td colspan="9" style="color:var(--muted); padding:18px 10px;">' + msg + '</td></tr>';
       return;
     }
     var ESTADO_LABEL = { backlog: "Backlog", pipeline: "Pipeline", rechazada: "Rechazada" };
@@ -6437,10 +6450,12 @@
         '<td>' + r.moneda + '</td>' +
         '<td class="num tabular">' + fmtCLP(r.montoMensual) + '</td>' +
         '<td><span class="badge ' + ESTADO_CLASS[r.tipo] + '"><span class="dot"></span>' + ESTADO_LABEL[r.tipo] + '</span></td>' +
+        '<td>' + (r.tipo === "rechazada" ? "—" : '<select class="pp-fact-select" data-id="' + r.id + '" data-tipo="' + r.tipo + '"><option value="f"' + (r.sinFactura ? '' : ' selected') + '>Con factura</option><option value="s"' + (r.sinFactura ? ' selected' : '') + '>Sin factura</option></select>') + '</td>' +
         '<td style="max-width:180px; white-space:normal;">' + (r.notas || "") + '</td>' +
         '<td style="white-space:nowrap;">' + acciones + '</td>' +
         '</tr>';
     }).join("");
+    body.querySelectorAll(".pp-fact-select").forEach(function(sel){ sel.addEventListener("change", function(){ var idF = sel.getAttribute("data-id"), tpF = sel.getAttribute("data-tipo"), sinF = (sel.value === "s"); if (tpF === "backlog"){ var prF = (state.proyectos || []).find(function(x){ return x.id === idF; }); if (prF){ prF.sinFactura = sinF; saveProyectosStore(); } } else { var ppF = (state.propuestas || []).find(function(x){ return x.id === idF; }); if (ppF){ ppF.sinFactura = sinF; savePropuestasStore(); } } renderAll(); autoPublicarCambioCompartido(); }); });
     body.querySelectorAll(".pp-ganar-btn").forEach(function(btn){
       btn.addEventListener("click", function(){ convertirPropuestaEnCliente(btn.getAttribute("data-id")); });
     });
