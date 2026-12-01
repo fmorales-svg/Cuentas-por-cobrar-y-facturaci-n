@@ -1231,6 +1231,14 @@
           </div>
         </form>
       </details>
+      <div id="vg-filtros" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin:0 0 12px;">
+        <div class="field" style="flex:2; min-width:200px;"><label for="vg-f-q">Buscar cliente, RUT o glosa (varios, separados por coma)</label><input type="text" id="vg-f-q" placeholder="Ej: Altai, Chicken, auditoría"></div>
+        <div class="field"><label for="vg-f-origen">Origen</label><select id="vg-f-origen"><option value="">Todos</option><option value="pres">Presupuesto / Backlog</option><option value="pipeline">Pipeline</option><option value="rechazada">Rechazadas</option></select></div>
+        <div class="field"><label for="vg-f-tipo">Tipo</label><select id="vg-f-tipo"><option value="">Todos</option><option value="f">Con factura</option><option value="s">Sin factura</option></select></div>
+        <div class="field"><label for="vg-f-estado">Estado</label><select id="vg-f-estado"><option value="">Todos</option><option value="fact">Con meses facturados</option><option value="pend">Con meses pendientes</option></select></div>
+        <div class="field"><label for="vg-f-mes">Mes con monto</label><select id="vg-f-mes"><option value="">Todo el año</option><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select></div>
+        <button class="btn ghost small" type="button" id="vg-f-limpiar" style="margin-bottom:6px;">Limpiar</button>
+      </div>
       <div class="table-scroll">
         <table id="table-vista-general">
           <thead>
@@ -6313,10 +6321,32 @@
       return { tipo: "manual", id: "mn:" + encodeURIComponent(k), cliente: f.razonSocial, rut: f.rut || "", estado: "Presupuesto", servicio: f.glosa || "", moneda: f.moneda || "CLP", feeTotal: null, saldo: null, meses: mesesM, totalFila: totM, editable: true, sinFactura: ls.some(function(x){ return x.sinFactura; }) };
     });
     var _ord = { backlog: 0, manual: 0, pipeline: 1, rechazada: 2 };
-    var list = filasBacklog.concat(filasManual, filasPipeline).sort(function(a,b){ return (_ord[a.tipo] - _ord[b.tipo]) || String(a.cliente).localeCompare(String(b.cliente)) || String(a.servicio).localeCompare(String(b.servicio)); });
+    var listAll = filasBacklog.concat(filasManual, filasPipeline).sort(function(a,b){ return (_ord[a.tipo] - _ord[b.tipo]) || String(a.cliente).localeCompare(String(b.cliente)) || String(a.servicio).localeCompare(String(b.servicio)); });
+    var _g = function(i){ return document.getElementById(i); };
+    if (!_g("vg-f-wired") && _g("vg-f-q")){
+      var _wv = document.createElement("span"); _wv.id = "vg-f-wired"; _wv.style.display = "none"; _g("vg-filtros").appendChild(_wv);
+      _g("vg-f-q").addEventListener("input", function(){ renderVistaGeneral(); });
+      ["vg-f-estado","vg-f-tipo","vg-f-origen","vg-f-mes"].forEach(function(i){ _g(i).addEventListener("change", function(){ renderVistaGeneral(); }); });
+      _g("vg-f-limpiar").addEventListener("click", function(){ _g("vg-f-q").value = ""; ["vg-f-estado","vg-f-tipo","vg-f-origen","vg-f-mes"].forEach(function(i){ _g(i).value = ""; }); renderVistaGeneral(); });
+    }
+    var vTerm = ((_g("vg-f-q") || {}).value || "").toLowerCase().split(",").map(function(x){ return x.trim(); }).filter(Boolean);
+    var vEstado = (_g("vg-f-estado") || {}).value || "", vTipo = (_g("vg-f-tipo") || {}).value || "", vOrigen = (_g("vg-f-origen") || {}).value || "", vMes = (_g("vg-f-mes") || {}).value || "";
+    var list = listAll.filter(function(r){
+      if (vTerm.length){ var hay = (String(r.cliente || "") + " " + String(r.rut || "") + " " + String(r.servicio || "")).toLowerCase(); if (!vTerm.some(function(t){ return hay.indexOf(t) >= 0; })) return false; }
+      if (vOrigen === "pres" && r.tipo !== "backlog" && r.tipo !== "manual") return false;
+      if (vOrigen === "pipeline" && r.tipo !== "pipeline") return false;
+      if (vOrigen === "rechazada" && r.tipo !== "rechazada") return false;
+      if (vTipo === "s" && !r.sinFactura) return false;
+      if (vTipo === "f" && r.sinFactura) return false;
+      if (vMes && !r.meses[Number(vMes) - 1]) return false;
+      var lns = r.meses.filter(Boolean);
+      if (vEstado === "fact" && !(r.editable && lns.some(function(l){ return l.generada || l.check; }))) return false;
+      if (vEstado === "pend" && !(r.editable && !r.sinFactura && lns.some(function(l){ return !(l.generada || l.check); }))) return false;
+      return true;
+    });
 
     if (!list.length){
-      body.innerHTML = '<tr><td colspan="19" style="color:var(--muted); padding:18px 10px;">Aún no hay filas en ' + anio + ' — agrega la primera con "+ Agregar fila" arriba.</td></tr>';
+      body.innerHTML = '<tr><td colspan="19" style="color:var(--muted); padding:18px 10px;">' + (listAll.length ? 'Sin filas con estos filtros.' : 'Aún no hay filas en ' + anio + ' — agrega la primera con "+ Agregar fila" arriba.') + '</td></tr>';
       var totEl = document.getElementById("vista-general-totals");
       if (totEl) totEl.innerHTML = "";
       return;
@@ -6381,16 +6411,12 @@
 
     var totEl = document.getElementById("vista-general-totals");
     if (totEl){
-      var totalesMeses = new Array(MESES_COL).fill(0);
-      filasBacklog.concat(filasManual).forEach(function(r){
-        r.meses.forEach(function(l, i){ if (l) totalesMeses[i] += montoCLP(l.monto, r.moneda); });
-      });
-      var granTotal = totalesMeses.reduce(function(s,v){ return s + v; }, 0);
-      totEl.innerHTML = '<tr>' +
-        '<td colspan="7" style="font-weight:600;">Total mensual (CLP, todos los proyectos)</td>' +
-        totalesMeses.map(function(v){ return '<td class="num tabular" style="font-weight:600;">' + fmtCLP(v) + '</td>'; }).join("") +
-        '<td class="num tabular" style="font-weight:700;">' + fmtCLP(granTotal) + '</td>' +
-        '</tr>';
+      var filasTot = list.filter(function(r){ return r.editable; });
+      var totalesMeses = new Array(MESES_COL).fill(0), tFact = new Array(MESES_COL).fill(0), tPend = new Array(MESES_COL).fill(0), tSin = new Array(MESES_COL).fill(0);
+      filasTot.forEach(function(r){ r.meses.forEach(function(l, i){ if (!l) return; var v = montoCLP(l.monto, r.moneda); totalesMeses[i] += v; if (r.sinFactura || l.sinFactura) tSin[i] += v; else if (l.generada || l.check) tFact[i] += v; else tPend[i] += v; }); });
+      var _sum = function(a){ return a.reduce(function(s,v){ return s + v; }, 0); };
+      var _fila = function(txt, arr, strong){ var fw = strong ? "700" : "600"; return '<tr><td colspan="7" style="font-weight:' + fw + ';">' + txt + '</td>' + arr.map(function(v){ return '<td class="num tabular" style="font-weight:' + fw + ';">' + fmtCLP(v) + '</td>'; }).join("") + '<td class="num tabular" style="font-weight:700;">' + fmtCLP(_sum(arr)) + '</td></tr>'; };
+      totEl.innerHTML = _fila("Ingresos facturados (CLP)", tFact) + _fila("Por facturar (CLP)", tPend) + _fila("Ingresos generados sin factura (CLP)", tSin) + _fila("Total mensual (CLP)", totalesMeses, true);
     }
   }
 
