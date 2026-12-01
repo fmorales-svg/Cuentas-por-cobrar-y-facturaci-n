@@ -6278,7 +6278,7 @@
     savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
   }
   function vgUnidad(){ var s = document.getElementById("vg-f-ver"); return (s && s.value === "CLP") ? "CLP" : "UF"; }
-  function vgFmt(clp){ if (vgUnidad() === "CLP") return fmtCLP(clp); var uf = tasaDeMoneda("UF"); return uf ? (fmtMoneda(clp / uf, "UF") + " UF") : fmtCLP(clp); }
+  function vgFmt(clp){ if (vgUnidad() === "CLP") return fmtCLP(clp); var uf = tasaDeMoneda("UF"); return uf ? ((clp / uf).toLocaleString("es-CL", { maximumFractionDigits: 2 }) + " UF") : fmtCLP(clp); }
   function renderVistaGeneral(){
     var body = document.getElementById("vista-general-body");
     if (!body) return;
