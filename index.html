@@ -1312,7 +1312,7 @@
       <div class="table-scroll">
         <table id="table-presupuesto">
           <thead>
-            <tr><th>Cliente</th><th>Glosa</th><th>RUT</th><th>Moneda</th><th class="num">Monto</th><th class="num">Tasa</th><th class="num">Total CLP estimado</th><th>Estado</th><th></th></tr>
+            <tr><th>Cliente</th><th>Glosa de la factura</th><th>Tipo</th><th>RUT</th><th>Moneda</th><th class="num">Monto</th><th class="num">Tasa</th><th class="num">Total CLP estimado</th><th>Estado</th><th></th></tr>
           </thead>
           <tbody id="presupuesto-body"></tbody>
           <tfoot id="presupuesto-totals"></tfoot>
@@ -2436,7 +2436,7 @@
   // tasa vigente — es una estimación, se va afinando a medida que se factura).
   function pendienteDeFacturarMes(anio, mes){
     return (state.presupuesto || [])
-      .filter(function(l){ return l.anio === anio && l.mes === mes && !l.generada && !l.check; })
+      .filter(function(l){ return l.anio === anio && l.mes === mes && !l.generada && !l.check && !l.sinFactura; })
       .reduce(function(s,l){ return s + montoCLP(l.monto, l.moneda); }, 0);
   }
   // Cuánto queda pendiente de facturar desde el mes indicado hasta diciembre
@@ -2448,7 +2448,7 @@
     var total = 0;
     for (var mes = desdeMes; mes <= 12; mes++){
       var lineasDelMes = (state.presupuesto || []).filter(function(l){ return l.anio === anio && l.mes === mes; });
-      total += lineasDelMes.filter(function(l){ return !l.generada && !l.check; })
+      total += lineasDelMes.filter(function(l){ return !l.generada && !l.check && !l.sinFactura; })
         .reduce(function(s,l){ return s + montoCLP(l.monto, l.moneda); }, 0);
       var proyectosConLinea = {};
       lineasDelMes.forEach(function(l){ if (l.proyectoId) proyectosConLinea[l.proyectoId] = true; });
@@ -6599,9 +6599,9 @@
 
     var resumenEl = document.getElementById("presupuesto-resumen-pendiente");
     if (resumenEl){
-      var lineasMes = (state.presupuesto || []).filter(function(l){ return l.anio === anio && l.mes === mes; });
+      var lineasMes = (state.presupuesto || []).filter(function(l){ return l.anio === anio && l.mes === mes && !l.sinFactura; });
       var presupuestadoMes = lineasMes.reduce(function(s,l){ return s + montoPresupuestadoDe(l); }, 0);
-      var facturadoMes = lineasMes.filter(function(l){ return l.generada || l.check; }).reduce(function(s,l){ return s + montoPresupuestadoDe(l); }, 0);
+      var facturadoMes = lineasMes.filter(function(l){ return (l.generada || l.check) && !l.sinFactura; }).reduce(function(s,l){ return s + montoPresupuestadoDe(l); }, 0);
       var pendMes = pendienteDeFacturarMes(anio, mes);
       var pendAnio = pendienteDeFacturarHastaDiciembre(anio, mes);
       var pct = presupuestadoMes > 0 ? Math.round(facturadoMes / presupuestadoMes * 100) : (lineasMes.length ? 100 : 0);
@@ -6617,7 +6617,7 @@
     var list = (state.presupuesto || []).filter(function(l){ return l.anio === anio && l.mes === mes; })
       .sort(function(a,b){ return a.razonSocial.localeCompare(b.razonSocial); });
     if (!list.length){
-      body.innerHTML = '<tr><td colspan="9" style="color:var(--muted); padding:18px 10px;">Sin líneas para este mes todavía — usa "Agregar proyectos vigentes" o crea una línea manual.</td></tr>';
+      body.innerHTML = '<tr><td colspan="10" style="color:var(--muted); padding:18px 10px;">Sin líneas para este mes todavía — usa "Agregar proyectos vigentes" o crea una línea manual.</td></tr>';
       totals.innerHTML = "";
       return;
     }
@@ -6626,12 +6626,13 @@
       var tasa = tasaDeMoneda(l.moneda);
       var totalLinea = montoPresupuestadoDe(l);
       totalCLP += totalLinea;
-      var estadoHtml = l.generada
+      var estadoHtml = l.sinFactura ? '<span class="badge tipo-nd"><span class="dot"></span>Sin factura</span>' : l.generada
         ? '<span class="badge tipo-33"><span class="dot"></span>Facturada (folio ' + l.folio + ')</span>'
         : (l.check ? '<span class="badge tipo-33"><span class="dot"></span>Facturada ✓</span>' : '<span class="badge tipo-nd"><span class="dot"></span>Pendiente de facturar</span>');
       return '<tr data-id="' + l.id + '">' +
         '<td>' + l.razonSocial + '</td>' +
-        '<td>' + (l.glosa || "") + '</td>' +
+        '<td><input type="text" class="lp-glosa-input" data-id="' + l.id + '" value="' + String(l.glosa || "").replace(/"/g, "&quot;") + '" placeholder="Glosa de la factura" style="min-width:170px;"></td>' +
+        '<td><select class="lp-tipo-select" data-id="' + l.id + '"><option value="f"' + (l.sinFactura ? '' : ' selected') + '>Con factura</option><option value="s"' + (l.sinFactura ? ' selected' : '') + '>Sin factura</option></select></td>' +
         '<td>' + (l.rut || "") + '</td>' +
         '<td>' + l.moneda + '</td>' +
         '<td class="num tabular">' + (l.generada
@@ -6644,7 +6645,7 @@
         '<td style="white-space:nowrap;">' +
           (l.generada
             ? ""
-            : '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:6px;cursor:pointer;" title="Marca esta línea como facturada"><input type="checkbox" class="lp-check" data-id="' + l.id + '"' + (l.check ? ' checked' : '') + '> Facturado</label> ' +
+            : l.sinFactura ? '<button class="btn ghost small lp-del-btn" data-id="' + l.id + '" type="button" title="Eliminar">✕</button>' : '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:6px;cursor:pointer;" title="Marca esta línea como facturada"><input type="checkbox" class="lp-check" data-id="' + l.id + '"' + (l.check ? ' checked' : '') + '> Facturado</label> ' +
               '<button class="btn primary small lp-generar-btn" data-id="' + l.id + '" type="button" title="El programa asigna el folio automáticamente">Generar factura</button> ' +
               '<button class="btn ghost small lp-facturado-btn" data-id="' + l.id + '" type="button" title="Ya la cargaste tú mismo en el SII con su folio real">Ya facturado (folio SII)</button> ' +
               '<button class="btn ghost small lp-postergar-btn" data-id="' + l.id + '" type="button" title="Este mes no se factura — pasarla al mes siguiente">Postergar</button> ' +
@@ -6653,7 +6654,9 @@
         '</td>' +
         '</tr>';
     }).join("");
-    totals.innerHTML = '<tr><td colspan="6" style="text-align:right; font-weight:700;">Total CLP estimado</td><td class="num tabular" style="font-weight:700;">' + fmtCLP(totalCLP) + '</td><td colspan="2"></td></tr>';
+    var tFact = 0, tPend = 0, tSin = 0; list.forEach(function(l){ var v = montoPresupuestadoDe(l); if (l.sinFactura) tSin += v; else if (l.generada || l.check) tFact += v; else tPend += v; });
+    var filaTot = function(txt, val, strong){ return '<tr><td colspan="7" style="text-align:right;' + (strong ? ' font-weight:700;' : '') + '">' + txt + '</td><td class="num tabular" style="' + (strong ? 'font-weight:700;' : '') + '">' + fmtCLP(val) + '</td><td colspan="2"></td></tr>'; };
+    totals.innerHTML = filaTot('Ingresos facturados', tFact) + filaTot('Por facturar (con factura, pendiente)', tPend) + filaTot('Ingresos generados sin factura', tSin) + filaTot('Total CLP estimado', totalCLP, true);
     var hayPendientes = list.some(function(l){ return !l.generada; });
     var hint = document.getElementById("presupuesto-facturado-hint");
     if (hint) hint.style.display = hayPendientes ? "block" : "none";
@@ -6662,6 +6665,8 @@
         updateLineaPresupuesto(inp.getAttribute("data-id"), inp.value);
       });
     });
+    body.querySelectorAll(".lp-glosa-input").forEach(function(inp){ inp.addEventListener("change", function(){ var ln = (state.presupuesto || []).find(function(x){ return x.id === inp.getAttribute("data-id"); }); if (!ln) return; ln.glosa = inp.value.trim(); savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido(); }); });
+    body.querySelectorAll(".lp-tipo-select").forEach(function(sel){ sel.addEventListener("change", function(){ var ln = (state.presupuesto || []).find(function(x){ return x.id === sel.getAttribute("data-id"); }); if (!ln) return; ln.sinFactura = (sel.value === "s"); if (ln.sinFactura) ln.check = false; savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido(); }); });
     body.querySelectorAll(".lp-check").forEach(function(cb){ cb.addEventListener("change", function(){ var ln = (state.presupuesto || []).find(function(x){ return x.id === cb.getAttribute("data-id"); }); if (!ln) return; ln.check = cb.checked; savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido(); }); });
     body.querySelectorAll(".lp-generar-btn").forEach(function(btn){
       btn.addEventListener("click", function(){ generarFacturaDesdePresupuesto(btn.getAttribute("data-id")); });
