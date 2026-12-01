@@ -6367,7 +6367,12 @@
       return moneda === "CLP" ? fmtCLP(v) : v.toLocaleString("es-CL", { maximumFractionDigits: 2 });
     };
 
-    body.innerHTML = list.map(function(r, idx){
+    var vgFact = function(r){
+      if (!r.editable) return "DMZ";
+      if (String(r.id).indexOf("mn:") === 0){ var lsF = lineasDeFilaVG(r.id, anio).find(function(l){ return l.facturador; }); return (lsF && lsF.facturador) || "DMZ"; }
+      var pF = (state.proyectos || []).find(function(x){ return x.id === r.id; }); return (pF && pF.facturador) || "DMZ";
+    };
+    var _rowFn = function(r, idx){
       var celdasMeses = r.meses.map(function(l, i){
         if (!r.editable){
           return '<td class="num tabular" style="color:var(--muted);">—</td>';
@@ -6382,13 +6387,21 @@
         '<td class="tabular">' + (idx + 1) + '</td>' +
         '<td>' + r.cliente + '</td>' +
         '<td>' + r.rut + '</td>' +
-        '<td>' + r.estado + (r.editable ? '<br><select class="vg-tipo-select" data-id="' + r.id + '"><option value="f"' + (r.sinFactura ? '' : ' selected') + '>Con factura</option><option value="s"' + (r.sinFactura ? ' selected' : '') + '>Sin factura</option></select>' + '<br><select class="vg-moneda-select" data-id="' + r.id + '" title="Moneda en que se ingresa y factura el monto">' + ["CLP","UF","USD","EUR"].map(function(mn){ return '<option value="' + mn + '"' + (r.moneda === mn ? ' selected' : '') + '>' + mn + '</option>'; }).join("") + '</select>' : '') + '</td>' +
+        '<td>' + r.estado + (r.editable ? '<br><select class="vg-tipo-select" data-id="' + r.id + '"><option value="f"' + (r.sinFactura ? '' : ' selected') + '>Con factura</option><option value="s"' + (r.sinFactura ? ' selected' : '') + '>Sin factura</option></select>' + '<br><select class="vg-moneda-select" data-id="' + r.id + '" title="Moneda en que se ingresa y factura el monto">' + ["CLP","UF","USD","EUR"].map(function(mn){ return '<option value="' + mn + '"' + (r.moneda === mn ? ' selected' : '') + '>' + mn + '</option>'; }).join("") + '</select>' + '<br><select class="vg-fact-select" data-id="' + r.id + '" title="Quién factura esta fila">' + ["DMZ","Freddy"].map(function(fn){ return '<option value="' + fn + '"' + (vgFact(r) === fn ? ' selected' : '') + '>Facturación ' + fn + '</option>'; }).join("") + '</select>' : '') + '</td>' +
         '<td style="max-width:200px; white-space:normal;">' + (r.editable ? '<input type="text" class="vg-glosa-input" data-id="' + r.id + '" value="' + String(r.servicio || "").replace(/"/g, "&quot;") + '" placeholder="Glosa de la factura" style="min-width:150px;">' : r.servicio) + '</td>' +
         '<td class="num tabular">' + (r.feeTotal ? fmtMoneda(r.feeTotal, r.moneda) + " " + r.moneda : '<span style="color:var(--muted);">—</span>') + '</td>' +
         '<td class="num tabular">' + (r.saldo === null ? '<span style="color:var(--muted);">—</span>' : (fmtMoneda(r.saldo, r.moneda) + " " + r.moneda)) + '</td>' +
         celdasMeses +
         '<td class="num tabular"><strong>' + fmtMoneda(r.totalFila, r.moneda) + (r.editable ? " " + r.moneda : "") + '</strong>' + (r.editable && r.moneda && r.moneda !== vgUnidad() ? '<br><span style="color:var(--muted); font-size:11px;">≈ ' + vgFmt(montoCLP(r.totalFila, r.moneda)) + '</span>' : '') + '</td>' +
         '</tr>';
+    };
+    var _grp = { DMZ: [], Freddy: [] };
+    list.forEach(function(r){ _grp[vgFact(r) === "Freddy" ? "Freddy" : "DMZ"].push(r); });
+    var _nFila = 0;
+    body.innerHTML = ["DMZ", "Freddy"].map(function(g){
+      var rs = _grp[g];
+      var sub = rs.filter(function(r){ return r.editable; }).reduce(function(s, r){ return s + r.meses.reduce(function(a, l){ return a + (l ? montoCLP(l.monto, r.moneda) : 0); }, 0); }, 0);
+      return '<tr><td colspan="19" style="background:var(--surface-2); font-weight:700; padding:10px;">Facturación ' + g + ' · ' + rs.length + (rs.length === 1 ? ' fila' : ' filas') + ' · ' + vgFmt(sub) + '</td></tr>' + (rs.length ? rs.map(function(r){ return _rowFn(r, _nFila++); }).join("") : '<tr><td colspan="19" style="color:var(--muted); padding:8px 10px;">Sin filas</td></tr>');
     }).join("");
 
     body.querySelectorAll(".vg-glosa-input").forEach(function(inp){ inp.addEventListener("change", function(){
@@ -6403,6 +6416,12 @@
       var lst = (idt.indexOf("mn:") === 0) ? lineasDeFilaVG(idt, anio) : (state.presupuesto || []).filter(function(l){ return l.proyectoId === idt; });
       if (idt.indexOf("mn:") !== 0){ var prt = (state.proyectos || []).find(function(x){ return x.id === idt; }); if (prt){ prt.sinFactura = sinF; saveProyectosStore(); } }
       lst.forEach(function(l){ l.sinFactura = sinF; if (sinF) l.check = false; });
+      savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
+    }); });
+    body.querySelectorAll(".vg-fact-select").forEach(function(sel){ sel.addEventListener("change", function(){
+      var idf = sel.getAttribute("data-id"), nf = sel.value;
+      if (idf.indexOf("mn:") === 0){ lineasDeFilaVG(idf, anio).forEach(function(l){ l.facturador = nf; }); }
+      else { var prf = (state.proyectos || []).find(function(x){ return x.id === idf; }); if (prf){ prf.facturador = nf; saveProyectosStore(); } }
       savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
     }); });
     body.querySelectorAll(".vg-moneda-select").forEach(function(sel){ sel.addEventListener("change", function(){
