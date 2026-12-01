@@ -998,7 +998,7 @@
     </button>
     <button class="nav-item" type="button" data-view="presupuesto">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16M8 13h9M8 17h6"/></svg>
-      Presupuesto
+      Backlog
     </button>
     <button class="nav-item" type="button" data-view="facturas">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l4 4v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 12h6M9 16h6M9 8h2"/></svg>
@@ -1233,7 +1233,7 @@
       </details>
       <div id="vg-filtros" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin:0 0 12px;">
         <div class="field" style="flex:2; min-width:200px;"><label for="vg-f-q">Buscar cliente, RUT o glosa (varios, separados por coma)</label><input type="text" id="vg-f-q" placeholder="Ej: Altai, Chicken, auditoría"></div>
-        <div class="field"><label for="vg-f-origen">Origen</label><select id="vg-f-origen"><option value="">Todos</option><option value="pres">Presupuesto / Backlog</option><option value="pipeline">Pipeline</option><option value="rechazada">Rechazadas</option></select></div>
+        <div class="field"><label for="vg-f-origen">Origen</label><select id="vg-f-origen"><option value="">Todos</option><option value="pres">Backlog</option><option value="pipeline">Pipeline</option><option value="rechazada">Rechazadas</option></select></div>
         <div class="field"><label for="vg-f-tipo">Tipo</label><select id="vg-f-tipo"><option value="">Todos</option><option value="f">Con factura</option><option value="s">Sin factura</option></select></div>
         <div class="field"><label for="vg-f-estado">Estado</label><select id="vg-f-estado"><option value="">Todos</option><option value="fact">Con meses facturados</option><option value="pend">Con meses pendientes</option></select></div>
         <div class="field"><label for="vg-f-mes">Mes con monto</label><select id="vg-f-mes"><option value="">Todo el año</option><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select></div>
@@ -3831,7 +3831,7 @@
 
   var VIEW_META = {
     resumen:  { eyebrow: "Bienvenido, Freddy", title: "Facturación & Cobranzas", desc: "Cartera de clientes con folios, vencimientos y estado de pago en tiempo real." },
-    presupuesto: { eyebrow: "Antes de facturar", title: "Presupuesto", desc: "Tipo de cambio, propuestas comerciales, clientes y el presupuesto mensual que se convierte en facturas reales." },
+    presupuesto: { eyebrow: "Antes de facturar", title: "Backlog", desc: "Tipo de cambio, propuestas comerciales, clientes y el presupuesto mensual que se convierte en facturas reales." },
     facturas: { eyebrow: "Cartera completa", title: "Facturas", desc: "Busca, filtra y actualiza el estado de cada factura emitida." },
     cobranza: { eyebrow: "Gestión de cobranza", title: "Cobranza", desc: "Cuentas por cobrar ordenadas por urgencia, con tramos de morosidad." },
     clientes: { eyebrow: "Cartera por cliente", title: "Clientes", desc: "Exposición total y estado de pago agrupados por razón social." },
@@ -6325,7 +6325,7 @@
       var ls = _gm[k], f = ls[0], mesesM = [];
       for (var mm = 1; mm <= MESES_COL; mm++){ mesesM.push(ls.find(function(x){ return x.mes === mm; }) || null); }
       var totM = mesesM.reduce(function(s,l){ return s + (l ? Number(l.monto) || 0 : 0); }, 0);
-      return { tipo: "manual", id: "mn:" + encodeURIComponent(k), cliente: f.razonSocial, rut: f.rut || "", estado: "Presupuesto", servicio: f.glosa || "", moneda: f.moneda || "CLP", feeTotal: null, saldo: null, meses: mesesM, totalFila: totM, editable: true, sinFactura: ls.some(function(x){ return x.sinFactura; }) };
+      return { tipo: "manual", id: "mn:" + encodeURIComponent(k), cliente: f.razonSocial, rut: f.rut || "", estado: "Backlog", servicio: f.glosa || "", moneda: f.moneda || "CLP", feeTotal: null, saldo: null, meses: mesesM, totalFila: totM, editable: true, sinFactura: ls.some(function(x){ return x.sinFactura; }) };
     });
     var _ord = { backlog: 0, manual: 0, pipeline: 1, rechazada: 2 };
     var listAll = filasBacklog.concat(filasManual, filasPipeline).sort(function(a,b){ return (_ord[a.tipo] - _ord[b.tipo]) || String(a.cliente).localeCompare(String(b.cliente)) || String(a.servicio).localeCompare(String(b.servicio)); });
