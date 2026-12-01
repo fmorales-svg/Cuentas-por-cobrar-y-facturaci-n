@@ -1309,6 +1309,13 @@
         <strong>"Ya facturado (folio SII)"</strong> ingresando el folio real — así pasa a Facturas y Cobranza sin
         duplicar folios. Si prefieres que el programa numere la factura por ti, usa "Generar factura".
       </p>
+      <div id="pp-filtros" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin:0 0 12px;">
+        <div class="field" style="flex:2; min-width:200px;"><label for="pp-f-q">Buscar cliente, RUT o glosa (varios, separados por coma)</label><input type="text" id="pp-f-q" placeholder="Ej: Altai, Chicken, auditoría"></div>
+        <div class="field"><label for="pp-f-estado">Estado</label><select id="pp-f-estado"><option value="">Todos</option><option value="fact">Facturado</option><option value="pend">Pendiente de facturar</option></select></div>
+        <div class="field"><label for="pp-f-tipo">Tipo</label><select id="pp-f-tipo"><option value="">Todos</option><option value="f">Con factura</option><option value="s">Sin factura</option></select></div>
+        <label style="display:flex; gap:6px; align-items:center; font-size:13px; padding-bottom:8px;"><input type="checkbox" id="pp-f-anio"> Todo el año</label>
+        <button class="btn ghost small" type="button" id="pp-f-limpiar" style="margin-bottom:6px;">Limpiar</button>
+      </div>
       <div class="table-scroll">
         <table id="table-presupuesto">
           <thead>
@@ -6614,8 +6621,24 @@
         '<div><span style="color:var(--text-secondary);">Pendiente hasta diciembre ' + anio + ':</span> <strong>' + fmtCLP(pendAnio) + '</strong></div>';
     }
 
-    var list = (state.presupuesto || []).filter(function(l){ return l.anio === anio && l.mes === mes; })
-      .sort(function(a,b){ return a.razonSocial.localeCompare(b.razonSocial); });
+    var _el = function(i){ return document.getElementById(i); };
+    var fTerm = ((_el("pp-f-q") || {}).value || "").toLowerCase().split(",").map(function(x){ return x.trim(); }).filter(Boolean);
+    var fEstado = (_el("pp-f-estado") || {}).value || "";
+    var fTipo = (_el("pp-f-tipo") || {}).value || "";
+    var fAnio = !!(_el("pp-f-anio") || {}).checked;
+    var _meses = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+    var list = (state.presupuesto || []).filter(function(l){
+      if (l.anio !== anio) return false;
+      if (!fAnio && l.mes !== mes) return false;
+      if (fTerm.length){ var hay = (String(l.razonSocial || "") + " " + String(l.rut || "") + " " + String(l.glosa || "")).toLowerCase(); if (!fTerm.some(function(t){ return hay.indexOf(t) >= 0; })) return false; }
+      if (fTipo === "s" && !l.sinFactura) return false;
+      if (fTipo === "f" && l.sinFactura) return false;
+      var fact = !!(l.generada || l.check);
+      if (fEstado === "fact" && (!fact || l.sinFactura)) return false;
+      if (fEstado === "pend" && (fact || l.sinFactura)) return false;
+      return true;
+    }).sort(function(a,b){ return a.razonSocial.localeCompare(b.razonSocial) || (a.mes - b.mes); });
+    if (!_el("pp-f-wired") && _el("pp-f-q")){ var _w = document.createElement("span"); _w.id = "pp-f-wired"; _w.style.display = "none"; _el("pp-filtros").appendChild(_w); ["pp-f-q"].forEach(function(i){ _el(i).addEventListener("input", function(){ renderPresupuesto(); }); }); ["pp-f-estado","pp-f-tipo","pp-f-anio"].forEach(function(i){ _el(i).addEventListener("change", function(){ renderPresupuesto(); }); }); _el("pp-f-limpiar").addEventListener("click", function(){ _el("pp-f-q").value = ""; _el("pp-f-estado").value = ""; _el("pp-f-tipo").value = ""; _el("pp-f-anio").checked = false; renderPresupuesto(); }); }
     if (!list.length){
       body.innerHTML = '<tr><td colspan="10" style="color:var(--muted); padding:18px 10px;">Sin líneas para este mes todavía — usa "Agregar proyectos vigentes" o crea una línea manual.</td></tr>';
       totals.innerHTML = "";
@@ -6630,7 +6653,7 @@
         ? '<span class="badge tipo-33"><span class="dot"></span>Facturada (folio ' + l.folio + ')</span>'
         : (l.check ? '<span class="badge tipo-33"><span class="dot"></span>Facturada ✓</span>' : '<span class="badge tipo-nd"><span class="dot"></span>Pendiente de facturar</span>');
       return '<tr data-id="' + l.id + '">' +
-        '<td>' + l.razonSocial + '</td>' +
+        '<td>' + l.razonSocial + (fAnio ? ' <span style="color:var(--muted); font-size:12px;">· ' + _meses[(l.mes || 1) - 1] + '</span>' : '') + '</td>' +
         '<td><input type="text" class="lp-glosa-input" data-id="' + l.id + '" value="' + String(l.glosa || "").replace(/"/g, "&quot;") + '" placeholder="Glosa de la factura" style="min-width:170px;"></td>' +
         '<td><select class="lp-tipo-select" data-id="' + l.id + '"><option value="f"' + (l.sinFactura ? '' : ' selected') + '>Con factura</option><option value="s"' + (l.sinFactura ? ' selected' : '') + '>Sin factura</option></select></td>' +
         '<td>' + (l.rut || "") + '</td>' +
