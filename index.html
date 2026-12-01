@@ -1189,11 +1189,53 @@
         <button class="btn ghost small" id="sincronizar-backlog-btn" type="button" title="Crea/actualiza el Backlog a partir de las facturas ya emitidas en Facturas y Cobranza">↻ Backlog desde facturas emitidas</button>
         <button class="btn ghost small" id="export-vista-general-csv-btn" type="button">⬇ Descargar (Excel/CSV)</button>
       </div>
+      <details style="margin-bottom:10px;">
+        <summary style="cursor:pointer; font-size:13px; color:var(--text-secondary);">+ Agregar fila (cliente, glosa y monto)</summary>
+        <form class="settings-form" id="new-linea-presupuesto-form" style="max-width:820px; gap:12px; margin-top:10px;">
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <div class="field" style="flex:2; min-width:200px;">
+            <label for="lp-cliente">Cliente de la base de datos</label>
+            <select id="lp-cliente"><option value="">— Elegir cliente de la base —</option><option value="__nuevo__">+ Crear cliente nuevo</option></select>
+          </div>
+          <div class="field" style="flex:2; min-width:180px;">
+              <label for="lp-razon">Cliente</label>
+              <input type="text" id="lp-razon" placeholder="Razón social">
+            </div>
+            <div class="field" style="flex:1; min-width:130px;">
+              <label for="lp-rut">RUT</label>
+              <input type="text" id="lp-rut" placeholder="RUT">
+            </div>
+            <div class="field" style="flex:2; min-width:160px;">
+              <label for="lp-glosa">Glosa (opcional)</label>
+              <input type="text" id="lp-glosa" placeholder="Ej: Trabajo puntual septiembre">
+            </div>
+            <div class="field" style="flex:1; min-width:100px;">
+              <label for="lp-moneda">Moneda</label>
+              <select id="lp-moneda"><option>CLP</option><option>UF</option><option>USD</option><option>EUR</option></select>
+            </div>
+            <div class="field" style="flex:1; min-width:130px;">
+              <label for="lp-monto">Monto</label>
+              <input type="number" id="lp-monto" min="0" step="1" placeholder="0">
+            </div>
+          <div class="field" style="flex:1; min-width:130px;">
+            <label for="lp-mes">Mes de la línea</label>
+            <select id="lp-mes"><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select>
+          </div>
+          <div class="field" style="flex:1; min-width:130px;">
+            <label for="lp-tipo">Tipo de ingreso</label>
+            <select id="lp-tipo"><option value="f">Con factura</option><option value="s">Sin factura</option></select>
+          </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn primary small" type="submit">Agregar línea</button>
+          </div>
+        </form>
+      </details>
       <div class="table-scroll">
         <table id="table-vista-general">
           <thead>
             <tr>
-              <th>N°</th><th>Cliente</th><th>RUT</th><th>Estado</th><th>Servicio</th>
+              <th>N°</th><th>Cliente</th><th>RUT</th><th>Estado / tipo</th><th>Glosa de la factura</th>
               <th class="num">Fee total</th><th class="num">Saldo</th>
               <th class="num">Ene</th><th class="num">Feb</th><th class="num">Mar</th><th class="num">Abr</th>
               <th class="num">May</th><th class="num">Jun</th><th class="num">Jul</th><th class="num">Ago</th>
@@ -1240,11 +1282,7 @@
       </div>
       <div id="proyeccion-anual-body" style="font-size:14px; line-height:1.8;"></div>
     </section>
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Presupuesto mensual</h2>
-        <span class="hint">arma el mes, ajusta montos si hace falta y genera la factura real en CLP</span>
-      </div>
+    <details class="panel"><summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;"><h2 style="display:inline;margin:0;">Vista mensual para facturar</h2><span class="hint">Generar factura, Ya facturado (folio SII), Postergar</span></summary>
       <div class="panel-toolbar" style="margin-bottom:10px;">
         <select id="presupuesto-anio"></select>
         <select id="presupuesto-mes">
@@ -1256,48 +1294,7 @@
         <button class="btn ghost small" id="presupuesto-agregar-recurrentes-btn" type="button">+ Agregar proyectos vigentes de este mes</button>
         <button class="btn ghost small" id="export-presupuesto-csv-btn" type="button">⬇ Descargar (Excel/CSV)</button>
       </div>
-      <details style="margin-bottom:10px;">
-        <summary style="cursor:pointer; font-size:13px; color:var(--text-secondary);">+ Agregar línea manual (cliente puntual de este mes)</summary>
-        <form class="settings-form" id="new-linea-presupuesto-form" style="max-width:820px; gap:12px; margin-top:10px;">
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <div class="field" style="flex:2; min-width:200px;">
-            <label for="lp-cliente">Cliente de la base de datos</label>
-            <select id="lp-cliente"><option value="">— Elegir cliente de la base —</option><option value="__nuevo__">+ Crear cliente nuevo</option></select>
-          </div>
-          <div class="field" style="flex:2; min-width:180px;">
-              <label for="lp-razon">Cliente</label>
-              <input type="text" id="lp-razon" placeholder="Razón social">
-            </div>
-            <div class="field" style="flex:1; min-width:130px;">
-              <label for="lp-rut">RUT</label>
-              <input type="text" id="lp-rut" placeholder="RUT">
-            </div>
-            <div class="field" style="flex:2; min-width:160px;">
-              <label for="lp-glosa">Glosa (opcional)</label>
-              <input type="text" id="lp-glosa" placeholder="Ej: Trabajo puntual septiembre">
-            </div>
-            <div class="field" style="flex:1; min-width:100px;">
-              <label for="lp-moneda">Moneda</label>
-              <select id="lp-moneda"><option>CLP</option><option>UF</option><option>USD</option><option>EUR</option></select>
-            </div>
-            <div class="field" style="flex:1; min-width:130px;">
-              <label for="lp-monto">Monto</label>
-              <input type="number" id="lp-monto" min="0" step="1" placeholder="0">
-            </div>
-          <div class="field" style="flex:1; min-width:130px;">
-            <label for="lp-mes">Mes de la línea</label>
-            <select id="lp-mes"><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select>
-          </div>
-          <div class="field" style="flex:1; min-width:130px;">
-            <label for="lp-tipo">Tipo de ingreso</label>
-            <select id="lp-tipo"><option value="f">Con factura</option><option value="s">Sin factura</option></select>
-          </div>
-          </div>
-          <div style="display:flex; gap:8px;">
-            <button class="btn primary small" type="submit">Agregar línea</button>
-          </div>
-        </form>
-      </details>
+      
       <div id="presupuesto-resumen-pendiente" style="display:flex; gap:24px; flex-wrap:wrap; font-size:13.5px; margin-bottom:12px;"></div>
       <p id="presupuesto-facturado-hint" style="display:none; font-size:12.5px; color:var(--text-secondary); margin-bottom:10px;">
         💡 Cuando cargues una de estas facturas directamente en el SII, vuelve aquí y presiona
@@ -1320,7 +1317,7 @@
           <tfoot id="presupuesto-totals"></tfoot>
         </table>
       </div>
-    </section>
+    </details>
     <details class="panel"><summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;"><h2 style="display:inline;margin:0;">Proyectos por cliente</h2><span class="hint" id="proyectos-count">0 proyectos</span></summary>
       <form class="settings-form" id="new-proyecto-form" style="max-width:820px; gap:12px;">
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -6236,6 +6233,30 @@
     autoPublicarCambioCompartido();
   }
 
+  function lineasDeFilaVG(id, anio){
+    if (id.indexOf("mn:") === 0){
+      var k = decodeURIComponent(id.slice(3));
+      return (state.presupuesto || []).filter(function(l){ return !l.proyectoId && l.anio === anio && ((l.clienteId || "") + "||" + (l.razonSocial || "") + "||" + (l.glosa || "") + "||" + (l.moneda || "CLP")) === k; });
+    }
+    return (state.presupuesto || []).filter(function(l){ return l.proyectoId === id && l.anio === anio; });
+  }
+  function setLineaManualMes(id, anio, mes, valorTexto){
+    var ls = lineasDeFilaVG(id, anio);
+    if (!ls.length) return;
+    var linea = ls.find(function(x){ return x.mes === mes; });
+    if (linea && linea.generada){ showToast("Ese mes ya está facturado (folio " + linea.folio + ") — no se puede editar acá."); renderVistaGeneral(); return; }
+    var valor = Number(String(valorTexto).replace(/\./g, "").replace(",", "."));
+    if (!isFinite(valor) || valor <= 0){
+      if (!linea) return;
+      state.presupuesto = state.presupuesto.filter(function(l){ return l !== linea; });
+    } else if (linea){
+      linea.monto = Math.round(valor);
+    } else {
+      var f = ls[0];
+      state.presupuesto.push({ id: "pp" + (presupuestoSeq++) + "-" + Date.now(), clienteId: f.clienteId || null, proyectoId: null, razonSocial: f.razonSocial, rut: f.rut || "", glosa: f.glosa || "", anio: anio, mes: mes, monto: Math.round(valor), moneda: f.moneda || "CLP", manual: true, generada: false, folio: null, sinFactura: !!f.sinFactura });
+    }
+    savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
+  }
   function renderVistaGeneral(){
     var body = document.getElementById("vista-general-body");
     if (!body) return;
@@ -6263,7 +6284,7 @@
       var saldo = saldoProyecto(pr);
       var totalFila = meses.reduce(function(s,l){ return s + (l ? Number(l.monto) || 0 : 0); }, 0);
       return {
-        tipo: "backlog", id: pr.id, cliente: c.razonSocial, rut: c.rut || "",
+        tipo: "backlog", sinFactura: !!pr.sinFactura, id: pr.id, cliente: c.razonSocial, rut: c.rut || "",
         estado: "Backlog" + (inactivo ? " (inactivo)" : "") + (vencido ? " (vencido)" : ""),
         servicio: pr.glosa, moneda: pr.moneda,
         feeTotal: pr.montoTotal || null, saldo: saldo,
@@ -6282,10 +6303,20 @@
     });
 
     var orden = { backlog: 0, pipeline: 1, rechazada: 2 };
-    var list = filasBacklog.concat(filasPipeline).sort(function(a,b){ return orden[a.tipo] - orden[b.tipo]; });
+    var _kf = function(l){ return (l.clienteId || "") + "||" + (l.razonSocial || "") + "||" + (l.glosa || "") + "||" + (l.moneda || "CLP"); };
+    var _gm = {};
+    (state.presupuesto || []).forEach(function(l){ if (l.proyectoId || l.anio !== anio) return; var k = _kf(l); (_gm[k] = _gm[k] || []).push(l); });
+    var filasManual = Object.keys(_gm).map(function(k){
+      var ls = _gm[k], f = ls[0], mesesM = [];
+      for (var mm = 1; mm <= MESES_COL; mm++){ mesesM.push(ls.find(function(x){ return x.mes === mm; }) || null); }
+      var totM = mesesM.reduce(function(s,l){ return s + (l ? Number(l.monto) || 0 : 0); }, 0);
+      return { tipo: "manual", id: "mn:" + encodeURIComponent(k), cliente: f.razonSocial, rut: f.rut || "", estado: "Presupuesto", servicio: f.glosa || "", moneda: f.moneda || "CLP", feeTotal: null, saldo: null, meses: mesesM, totalFila: totM, editable: true, sinFactura: ls.some(function(x){ return x.sinFactura; }) };
+    });
+    var _ord = { backlog: 0, manual: 0, pipeline: 1, rechazada: 2 };
+    var list = filasBacklog.concat(filasManual, filasPipeline).sort(function(a,b){ return (_ord[a.tipo] - _ord[b.tipo]) || String(a.cliente).localeCompare(String(b.cliente)) || String(a.servicio).localeCompare(String(b.servicio)); });
 
     if (!list.length){
-      body.innerHTML = '<tr><td colspan="19" style="color:var(--muted); padding:18px 10px;">Todavía no hay proyectos ni propuestas — agrégalos más abajo, en "Proyectos por cliente" o "Pipeline comercial".</td></tr>';
+      body.innerHTML = '<tr><td colspan="19" style="color:var(--muted); padding:18px 10px;">Aún no hay filas en ' + anio + ' — agrega la primera con "+ Agregar fila" arriba.</td></tr>';
       var totEl = document.getElementById("vista-general-totals");
       if (totEl) totEl.innerHTML = "";
       return;
@@ -6305,14 +6336,14 @@
           return '<td class="num tabular" style="color:var(--good);" title="Ya facturado (folio ' + l.folio + ')">🔒 ' + fmtMoneda(l.monto, r.moneda) + '</td>';
         }
         return '<td class="num tabular"><input type="text" class="vg-mes-input" data-id="' + r.id + '" data-mes="' + (i + 1) +
-          '" value="' + (l ? l.monto : "") + '" placeholder="—" style="width:64px; text-align:right;"></td>';
+          '" value="' + (l ? l.monto : "") + '" placeholder="—" style="width:64px; text-align:right;">' + (l ? ' <input type="checkbox" class="vg-check" data-id="' + r.id + '" data-mes="' + (i + 1) + '" title="Facturado"' + (l.check ? ' checked' : '') + (r.sinFactura ? ' disabled' : '') + '>' : '') + '</td>';
       }).join("");
       return '<tr data-id="' + r.id + '">' +
         '<td class="tabular">' + (idx + 1) + '</td>' +
         '<td>' + r.cliente + '</td>' +
         '<td>' + r.rut + '</td>' +
-        '<td>' + r.estado + '</td>' +
-        '<td style="max-width:170px; white-space:normal;">' + r.servicio + '</td>' +
+        '<td>' + r.estado + (r.editable ? '<br><select class="vg-tipo-select" data-id="' + r.id + '"><option value="f"' + (r.sinFactura ? '' : ' selected') + '>Con factura</option><option value="s"' + (r.sinFactura ? ' selected' : '') + '>Sin factura</option></select>' : '') + '</td>' +
+        '<td style="max-width:200px; white-space:normal;">' + (r.editable ? '<input type="text" class="vg-glosa-input" data-id="' + r.id + '" value="' + String(r.servicio || "").replace(/"/g, "&quot;") + '" placeholder="Glosa de la factura" style="min-width:150px;">' : r.servicio) + '</td>' +
         '<td class="num tabular">' + (r.feeTotal ? fmtMoneda(r.feeTotal, r.moneda) + " " + r.moneda : '<span style="color:var(--muted);">—</span>') + '</td>' +
         '<td class="num tabular">' + (r.saldo === null ? '<span style="color:var(--muted);">—</span>' : (fmtMoneda(r.saldo, r.moneda) + " " + r.moneda)) + '</td>' +
         celdasMeses +
@@ -6320,16 +6351,38 @@
         '</tr>';
     }).join("");
 
+    body.querySelectorAll(".vg-glosa-input").forEach(function(inp){ inp.addEventListener("change", function(){
+      var idg = inp.getAttribute("data-id"), v = inp.value.trim();
+      var lsg = (idg.indexOf("mn:") === 0) ? lineasDeFilaVG(idg, anio) : (state.presupuesto || []).filter(function(l){ return l.proyectoId === idg; });
+      if (idg.indexOf("mn:") !== 0){ var prg = (state.proyectos || []).find(function(x){ return x.id === idg; }); if (prg){ prg.glosa = v || "General"; saveProyectosStore(); } }
+      lsg.forEach(function(l){ l.glosa = v; });
+      savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
+    }); });
+    body.querySelectorAll(".vg-tipo-select").forEach(function(sel){ sel.addEventListener("change", function(){
+      var idt = sel.getAttribute("data-id"), sinF = (sel.value === "s");
+      var lst = (idt.indexOf("mn:") === 0) ? lineasDeFilaVG(idt, anio) : (state.presupuesto || []).filter(function(l){ return l.proyectoId === idt; });
+      if (idt.indexOf("mn:") !== 0){ var prt = (state.proyectos || []).find(function(x){ return x.id === idt; }); if (prt){ prt.sinFactura = sinF; saveProyectosStore(); } }
+      lst.forEach(function(l){ l.sinFactura = sinF; if (sinF) l.check = false; });
+      savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
+    }); });
+    body.querySelectorAll(".vg-check").forEach(function(cb){ cb.addEventListener("change", function(){
+      var ln = lineasDeFilaVG(cb.getAttribute("data-id"), anio).find(function(x){ return x.mes === Number(cb.getAttribute("data-mes")); });
+      if (!ln) return;
+      ln.check = cb.checked;
+      savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
+    }); });
     body.querySelectorAll(".vg-mes-input").forEach(function(inp){
       inp.addEventListener("change", function(){
-        setLineaProyectoMes(inp.getAttribute("data-id"), anio, Number(inp.getAttribute("data-mes")), inp.value);
+        var _idc = inp.getAttribute("data-id");
+        if (_idc.indexOf("mn:") === 0) setLineaManualMes(_idc, anio, Number(inp.getAttribute("data-mes")), inp.value);
+        else setLineaProyectoMes(_idc, anio, Number(inp.getAttribute("data-mes")), inp.value);
       });
     });
 
     var totEl = document.getElementById("vista-general-totals");
     if (totEl){
       var totalesMeses = new Array(MESES_COL).fill(0);
-      filasBacklog.forEach(function(r){
+      filasBacklog.concat(filasManual).forEach(function(r){
         r.meses.forEach(function(l, i){ if (l) totalesMeses[i] += montoCLP(l.monto, r.moneda); });
       });
       var granTotal = totalesMeses.reduce(function(s,v){ return s + v; }, 0);
