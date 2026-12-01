@@ -1199,7 +1199,7 @@
           </div>
           <div class="field" style="flex:2; min-width:180px;">
               <label for="lp-razon">Cliente</label>
-              <input type="text" id="lp-razon" placeholder="Razón social">
+              <input type="text" id="lp-razon" list="lp-clientes-list" autocomplete="off" placeholder="Escribe para buscar o crear cliente"><datalist id="lp-clientes-list"></datalist>
             </div>
             <div class="field" style="flex:1; min-width:130px;">
               <label for="lp-rut">RUT</label>
@@ -6777,6 +6777,15 @@
       if (!lpMes.getAttribute("data-touched") && document.activeElement !== lpMes){ lpMes.value = String(fMesSel || state.presupuestoMes); }
     }
     var selCli = _el("lp-cliente");
+    var dlC = _el("lp-clientes-list");
+    if (dlC && document.activeElement !== _el("lp-razon")){ dlC.innerHTML = (state.clientesMaestro || []).filter(function(c){ return c.activo !== false; }).map(function(c){ return '<option value="' + String(c.razonSocial).replace(/"/g, "&quot;") + '"></option>'; }).join(""); }
+    var inRz = _el("lp-razon");
+    if (inRz && !inRz.getAttribute("data-w")){ inRz.setAttribute("data-w", "1"); inRz.addEventListener("input", function(){
+      var vv = inRz.value.trim().toLowerCase(), sc = _el("lp-cliente"); if (!sc) return;
+      var cm = vv ? (state.clientesMaestro || []).find(function(c){ return c.activo !== false && String(c.razonSocial).toLowerCase() === vv; }) : null;
+      if (cm){ sc.value = cm.id; sc.dispatchEvent(new Event("change")); }
+      else if (vv && sc.value !== "__nuevo__" && !sc.value){ sc.value = "__nuevo__"; }
+    }); }
     if (selCli){
       if (document.activeElement !== selCli){
         var activosC = (state.clientesMaestro || []).filter(function(c){ return c.activo !== false; }).sort(function(a,b){ return String(a.razonSocial).localeCompare(String(b.razonSocial)); });
