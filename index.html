@@ -1245,6 +1245,7 @@
         <div class="field" style="min-width:240px;"><label>Excel: clientes (marca varios)</label><details id="vg-cli-box"><summary id="vg-cli-resumen" style="cursor:pointer;">Todos los clientes</summary><div id="vg-cli-lista" style="max-height:220px; overflow:auto; padding:6px 0;"></div><button class="btn ghost small" type="button" id="vg-cli-limpiar">Quitar selección</button></details></div>
         <div class="field"><label for="vg-x-desde">Excel: desde</label><select id="vg-x-desde"><option value="1" selected>Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select></div>
         <div class="field"><label for="vg-x-hasta">Excel: hasta</label><select id="vg-x-hasta"><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12" selected>Diciembre</option></select></div>
+        <button class="btn small" type="button" id="vg-i-btn" style="margin-bottom:6px;">⬆ Cargar Excel</button><input type="file" id="vg-i-file" accept=".xlsx,.xls" style="display:none">
         <button class="btn small" type="button" id="vg-x-excel" style="margin-bottom:6px;">⬇ Descargar Excel</button>
         <button class="btn ghost small" type="button" id="vg-f-limpiar" style="margin-bottom:6px;">Limpiar</button>
       </div>
@@ -6293,26 +6294,75 @@
     if (h < d){ var tmp = d; d = h; h = tmp; }
     var cli = _vgCliSel.length === 1 ? _vgCliSel[0] : (_vgCliSel.length > 1 ? "varios_clientes" : "");
     var NM = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
-    var head = ["Facturación", "Cliente", "RUT", "Estado", "Tipo", "Glosa", "Moneda"];
-    for (var m = d; m <= h; m++) head.push(NM[m - 1]);
-    head.push("Total (moneda)", "Total CLP", "Facturado CLP", "Por facturar CLP", "Sin factura CLP");
+    var head = ["Facturación", "Cliente", "RUT", "Tipo", "Glosa", "Moneda", "Año"];
+    var m; for (m = d; m <= h; m++) head.push(NM[m - 1]);
+    for (m = d; m <= h; m++) head.push("Fact " + NM[m - 1]);
+    head.push("Total (moneda)", "Total CLP");
     var rows = [head];
-    _vgUlt.list.filter(function(r){ return !_vgCliSel.length || _vgCliSel.indexOf(r.cliente) >= 0; }).forEach(function(r){
-      var fila = [_vgUlt.fact ? _vgUlt.fact(r) : "DMZ", r.cliente, r.rut, r.estado, r.sinFactura ? "Sin factura" : "Con factura", r.servicio || "", r.moneda];
-      var tm = 0, tc = 0, fc = 0, pc = 0, sc = 0;
+    _vgUlt.list.filter(function(r){ return r.editable && (!_vgCliSel.length || _vgCliSel.indexOf(r.cliente) >= 0); }).forEach(function(r){
+      var montos = [], checks = [], tm = 0, tc = 0;
       for (var mm = d; mm <= h; mm++){
-        var l = r.meses[mm - 1], v = 0;
-        if (l && typeof l === "object"){ v = Number(l.monto) || 0; var c = montoCLP(l.monto, r.moneda); tc += c; if (r.sinFactura || l.sinFactura) sc += c; else if (l.generada || l.check) fc += c; else pc += c; }
-        else if (l){ v = Number(l) || 0; tc += montoCLP(v, r.moneda); }
-        tm += v; fila.push(v || "");
+        var l = r.meses[mm - 1], v = (l && typeof l === "object") ? (Number(l.monto) || 0) : 0;
+        montos.push(v || ""); checks.push(l && (l.generada || l.check) ? "SI" : "");
+        tm += v; if (l && typeof l === "object") tc += montoCLP(l.monto, r.moneda);
       }
-      fila.push(tm, Math.round(tc), Math.round(fc), Math.round(pc), Math.round(sc));
-      rows.push(fila);
+      rows.push([_vgUlt.fact ? _vgUlt.fact(r) : "DMZ", r.cliente, r.rut || "", r.sinFactura ? "Sin factura" : "Con factura", r.servicio || "", r.moneda, _vgUlt.anio].concat(montos, checks, [tm, Math.round(tc)]));
     });
     if (rows.length === 1){ showToast("No hay filas para ese cliente o filtro"); return; }
     var ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Planilla");
     XLSX.writeFile(wb, "cobranza_" + _vgUlt.anio + "_" + NM[d - 1] + "-" + NM[h - 1] + (cli ? "_" + cli.replace(/[^a-zA-Z0-9]+/g, "_").slice(0, 30) : "") + ".xlsx");
+  }
+  function vgCargarExcel(file){
+    if (!file) return;
+    if (typeof XLSX === "undefined"){ showToast("No se cargó la librería de Excel"); return; }
+    var fr = new FileReader();
+    fr.onload = function(){
+      try {
+        var wb = XLSX.read(fr.result, { type: "array" });
+        var ws = wb.Sheets["Planilla"] || wb.Sheets[wb.SheetNames[0]];
+        var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+        if (!rows.length) throw new Error("El archivo está vacío");
+        var norm = function(s){ return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(); };
+        var normRut = function(s){ return String(s || "").replace(/[.\s-]/g, "").toLowerCase(); };
+        var num = function(v){ if (typeof v === "number") return v; var t = String(v == null ? "" : v).replace(/[$\s]/g, ""); if (!t) return 0; if (t.indexOf(",") >= 0) t = t.replace(/\./g, "").replace(",", "."); var n = Number(t); return isFinite(n) ? n : 0; };
+        var hd = rows[0].map(norm), ix = function(n){ return hd.indexOf(norm(n)); };
+        var NMs = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+        var cF = ix("Facturación"), cC = ix("Cliente"), cR = ix("RUT"), cT = ix("Tipo"), cG = ix("Glosa"), cM = ix("Moneda"), cA = ix("Año");
+        if (cC < 0 || cG < 0 || cA < 0) throw new Error("No parece la plantilla: faltan las columnas Cliente, Glosa o Año");
+        var cMes = NMs.map(function(n){ return ix(n); }), cFact = NMs.map(function(n){ return ix("Fact " + n); });
+        var creadas = 0, actualizadas = 0, clientesNuevos = 0, errores = [];
+        for (var i = 1; i < rows.length; i++){
+          var r = rows[i], razon = String(r[cC] == null ? "" : r[cC]).trim();
+          var hayDatos = r.some(function(x){ return String(x == null ? "" : x).trim() !== ""; });
+          if (!hayDatos) continue;
+          if (!razon){ errores.push("Fila " + (i + 1) + ": falta el cliente"); continue; }
+          var anio = Number(r[cA]);
+          if (!anio || anio < 2000 || anio > 2100){ errores.push("Fila " + (i + 1) + ": año no válido"); continue; }
+          var glosa = String(r[cG] == null ? "" : r[cG]).trim(), rut = cR >= 0 ? String(r[cR] == null ? "" : r[cR]).trim() : "";
+          var mon = cM >= 0 ? String(r[cM] || "").trim().toUpperCase() : "CLP"; if (MONEDAS.indexOf(mon) < 0) mon = "CLP";
+          var sinF = cT >= 0 && norm(r[cT]).indexOf("sin") === 0, fac = (cF >= 0 && norm(r[cF]) === "freddy") ? "Freddy" : "DMZ";
+          var cliente = (state.clientesMaestro || []).find(function(c){ return rut && rut !== "0" && normRut(c.rut) === normRut(rut); }) || (state.clientesMaestro || []).find(function(c){ return norm(c.razonSocial) === norm(razon); });
+          if (!cliente){ var antes = state.clientesMaestro.length; addCliente({ razonSocial: razon, rut: rut }); if (state.clientesMaestro.length > antes){ cliente = state.clientesMaestro[state.clientesMaestro.length - 1]; clientesNuevos++; } }
+          for (var m = 1; m <= 12; m++){
+            var monto = cMes[m - 1] >= 0 ? num(r[cMes[m - 1]]) : 0, hayChk = cFact[m - 1] >= 0, chk = hayChk && norm(r[cFact[m - 1]]) === "si";
+            if (!(monto > 0) && !chk) continue;
+            monto = mon === "CLP" ? Math.round(monto) : Math.round(monto * 100) / 100;
+            var ex = (state.presupuesto || []).find(function(l){ return l.anio === anio && l.mes === m && norm(l.razonSocial) === norm(razon) && norm(l.glosa || "") === norm(glosa); });
+            if (ex){
+              if (!ex.generada){ if (monto > 0){ ex.monto = monto; ex.moneda = mon; } if (hayChk) ex.check = chk && !sinF; ex.sinFactura = sinF; }
+              ex.facturador = fac; actualizadas++;
+            } else if (monto > 0){
+              state.presupuesto.push({ id: "pp" + (presupuestoSeq++) + "-" + Date.now(), clienteId: cliente ? cliente.id : null, proyectoId: null, razonSocial: razon, rut: rut, glosa: glosa, anio: anio, mes: m, monto: monto, moneda: mon, manual: true, generada: false, folio: null, check: chk && !sinF, sinFactura: sinF, facturador: fac });
+              creadas++;
+            }
+          }
+        }
+        savePresupuestoStore(); renderAll(); autoPublicarCambioCompartido();
+        showToast("Excel cargado: " + creadas + " líneas nuevas, " + actualizadas + " actualizadas" + (clientesNuevos ? ", " + clientesNuevos + " cliente(s) nuevo(s)" : "") + (errores.length ? ". Con problemas: " + errores.slice(0, 3).join("; ") + (errores.length > 3 ? " (+" + (errores.length - 3) + ")" : "") : ""));
+      } catch(err){ showToast("No se pudo cargar el Excel: " + err.message); }
+    };
+    fr.readAsArrayBuffer(file);
   }
   function vgUnidad(){ var s = document.getElementById("vg-f-ver"); return (s && s.value === "CLP") ? "CLP" : "UF"; }
   function vgFmt(clp){ if (vgUnidad() === "CLP") return fmtCLP(clp); var uf = tasaDeMoneda("UF"); return uf ? ((clp / uf).toLocaleString("es-CL", { maximumFractionDigits: 2 }) + " UF") : fmtCLP(clp); }
@@ -6378,6 +6428,8 @@
       var _wv = document.createElement("span"); _wv.id = "vg-f-wired"; _wv.style.display = "none"; _g("vg-filtros").appendChild(_wv);
       _g("vg-f-q").addEventListener("input", function(){ renderVistaGeneral(); });
       _g("vg-x-excel").addEventListener("click", function(){ vgDescargarExcel(); });
+      _g("vg-i-btn").addEventListener("click", function(){ _g("vg-i-file").click(); });
+      _g("vg-i-file").addEventListener("change", function(ev){ var f = ev.target.files && ev.target.files[0]; ev.target.value = ""; vgCargarExcel(f); });
       _g("vg-cli-lista").addEventListener("change", function(){ _vgCliSel = Array.prototype.slice.call(document.querySelectorAll(".vg-cli-chk:checked")).map(function(x){ return x.value; }); var rs = _g("vg-cli-resumen"); if (rs) rs.textContent = _vgCliSel.length ? (_vgCliSel.length + " cliente(s) seleccionado(s)") : "Todos los clientes"; });
       _g("vg-cli-limpiar").addEventListener("click", function(){ _vgCliSel = []; document.querySelectorAll(".vg-cli-chk").forEach(function(x){ x.checked = false; }); var rs = _g("vg-cli-resumen"); if (rs) rs.textContent = "Todos los clientes"; });
       ["vg-f-estado","vg-f-tipo","vg-f-origen","vg-f-mes","vg-f-ver"].forEach(function(i){ _g(i).addEventListener("change", function(){ renderVistaGeneral(); }); });
