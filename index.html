@@ -5781,7 +5781,7 @@
 
     var sep = detectSeparator(lines[0]);
     var header = splitCSVLine(lines[0], sep).map(normalizeHeader);
-    var _marcasCompra = ["RUT Proveedor", "Tipo Compra", "Fecha Recepcion", "Fecha Acuse", "Monto IVA Recuperable", "Monto Iva Uso Comun", "IVA no Recuperable"].filter(function(n){ return header.indexOf(normalizeHeader(n)) >= 0; });
+    var _marcasCompra = ["RUT Proveedor", "Tipo Compra", "Monto IVA Recuperable", "Monto Iva Uso Comun", "IVA no Recuperable"].filter(function(n){ return header.indexOf(normalizeHeader(n)) >= 0; });
     if (_marcasCompra.length){ throw new Error("Este archivo parece un libro de COMPRAS (trae columnas como \"" + _marcasCompra[0] + "\"). Sube el libro de VENTAS. No se cargó nada."); }
 
     function col(names){
