@@ -7216,6 +7216,18 @@
     return { anuladas: anuladas, parciales: parciales, sinFactura: sinFactura };
   }
 
+  (function(){
+    var mapa = { facturado: ["facturas","todas"], pagado: ["facturas","pagada"], vencido: ["facturas","vencido"], pendiente: ["cobranza",null] };
+    Object.keys(mapa).forEach(function(k){
+      var el = document.querySelector(".kpi." + k); if (!el) return;
+      el.style.cursor = "pointer"; el.title = "Clic para ver el listado";
+      el.addEventListener("click", function(ev){
+        if (ev.target.closest(".info, [data-info], button, a")) return;
+        var nav = document.querySelector('.nav-item[data-view="' + mapa[k][0] + '"]'); if (nav) nav.click();
+        if (mapa[k][1]) { setTimeout(function(){ var chip = document.querySelector('.chip[data-filter="' + mapa[k][1] + '"]'); if (chip) chip.click(); window.scrollTo(0,0); }, 60); }
+      });
+    });
+  })();
   function runImport(text){
     var result;
     try {
